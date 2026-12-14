@@ -133,6 +133,14 @@ var BLOECKS = (function($) {
                 chosenClass: 'bloecks-sortable-chosen',
                 dragClass: 'bloecks-dragging',
 
+                // beim Greifen (vor dem Platzhalter): AddOns können sich vorbereiten, z. B. Höhen einfrieren
+                onChoose: function(evt) {
+                    document.dispatchEvent(new CustomEvent('bloecks:dragstart', { detail: { item: evt.item } }));
+                },
+                onUnchoose: function(evt) {
+                    document.dispatchEvent(new CustomEvent('bloecks:dragend', { detail: { item: evt.item, from: evt.from, to: evt.to } }));
+                },
+
                 onStart: function(evt) {
                     evt.item.classList.add('bloecks-dragging');
                     document.body.classList.add('bloecks-drag-active');

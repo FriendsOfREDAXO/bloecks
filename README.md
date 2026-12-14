@@ -5,6 +5,7 @@ Schlankes REDAXO AddOn für Copy/Cut/Paste und Drag & Drop Sortierung von Slices
 ## Changelog
 
 ### 5.4.0-beta1
+- Ereignisse `bloecks:dragstart` und `bloecks:dragend` beim Greifen und Loslassen eines Blocks
 - Neue Extension Points, damit AddOns mehrere Slices als Einheit behandeln können (z. B. ein Spalten-Layout mit seinen Inhalten): `BLOECKS_CLIPBOARD_SLICES`, `BLOECKS_PASTE_PRIORITY`, `BLOECKS_SLICES_PASTED`, `BLOECKS_UPDATE_ORDER`
 - Kopieren/Einfügen übernimmt alle Spalten eines Slices, auch die, die andere AddOns an `rex_article_slice` ergänzen
 - Einfügen über Ajax und über URL-Parameter nutzt denselben Code (`FriendsOfRedaxo\Bloecks\Clipboard`)
@@ -153,6 +154,9 @@ steht in `rex.bloecks.dropzones`.
 
 Beim Speichern kommt im Extension Point `BLOECKS_UPDATE_ORDER` der Parameter `dropzones` mit, z. B.
 `[17 => '', 18 => 'my_columns:42:2']`.
+
+Beim Greifen und Loslassen eines Blocks feuert bloecks `bloecks:dragstart` und `bloecks:dragend` auf `document`
+(`detail.item`, bei dragend auch `from` und `to`) – etwa um Höhen festzuhalten, damit die Seite beim Ziehen nicht springt.
 
 Beispiel: ein Layout-Modul nimmt seine Inhalte beim Kopieren mit.
 
