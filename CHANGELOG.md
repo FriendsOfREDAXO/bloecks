@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.4.0-beta3
+- README neu: erklärt Funktionen, Einstellungen, Rechte und Entwickler-Schnittstellen, mit Screenshots, Titel- und Social-Bild in `assets/screenshots/`
+- Änderungen stehen jetzt in `CHANGELOG.md`, im Backend als Unterseite „Changelog“
+
 ## 5.4.0-beta2
 - Kompakt-Modus: Leiste „Block hinzufügen“ größer (30 px in 32 px Lücke, normale Schriftgröße)
 
