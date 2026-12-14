@@ -185,8 +185,10 @@ var BLOECKS = (function($) {
             commonParent = commonParent.parentNode;
         }
         
-        try {
-            var sortable = Sortable.create(commonParent, {
+        // Gemeinsame Optionen für die Hauptliste und alle Ablageflächen (data-bloecks-dropzone)
+        var options = function(extra) {
+            var opts = {
+                group: 'bloecks',
                 draggable: '.bloecks-dragdrop',
                 handle: '.panel-heading, .panel-title',
                 filter: 'a, button, input, select, textarea, .btn, .dropdown-toggle, [data-toggle], [data-bs-toggle]',
@@ -195,11 +197,11 @@ var BLOECKS = (function($) {
                 ghostClass: 'bloecks-sortable-ghost',
                 chosenClass: 'bloecks-sortable-chosen',
                 dragClass: 'bloecks-dragging',
-                
+
                 onStart: function(evt) {
                     evt.item.classList.add('bloecks-dragging');
                     document.body.classList.add('bloecks-drag-active');
-                    
+
                     // Hide all open dropdowns immediately
                     var openDropdowns = document.querySelectorAll('.dropdown.open, .dropdown.show');
                     openDropdowns.forEach(function(dropdown) {
@@ -207,19 +209,20 @@ var BLOECKS = (function($) {
                         dropdown.style.display = 'none';
                     });
                 },
-                
+
                 onEnd: function(evt) {
                     evt.item.classList.remove('bloecks-dragging');
                     document.body.classList.remove('bloecks-drag-active');
-                    
+                    var moved = evt.oldIndex !== evt.newIndex || evt.from !== evt.to;
+
                     // Flash effect on drop
-                    if (evt.oldIndex !== evt.newIndex) {
+                    if (moved) {
                         evt.item.classList.add('bloecks-dropped-flash');
                         setTimeout(function() {
                             evt.item.classList.remove('bloecks-dropped-flash');
                         }, 600);
                     }
-                    
+
                     // Re-enable dropdowns after a short delay
                     setTimeout(function() {
                         var hiddenDropdowns = document.querySelectorAll('.rex-slice-select > .dropdown[style*="display: none"]');
@@ -227,20 +230,42 @@ var BLOECKS = (function($) {
                             dropdown.style.display = '';
                         });
                     }, 100);
-                    
-                    if (evt.oldIndex !== evt.newIndex) {
+
+                    if (moved) {
                         updateSliceOrder(evt);
                     }
                 }
-            });
-            
+            };
+            for (var k in extra) {
+                opts[k] = extra[k];
+            }
+            return opts;
+        };
+
+        try {
+            var sortable = Sortable.create(commonParent, options({}));
             sortableInstances.push(sortable);
-            
+
+            // Ablageflächen anderer AddOns (z. B. Spalten): eigene Listen in derselben Gruppe. Mit
+            // data-bloecks-reject="<Selektor>" lassen sich Blöcke abweisen, die den Selektor enthalten.
+            document.querySelectorAll('[data-bloecks-dropzone]').forEach(function(zone) {
+                var reject = zone.getAttribute('data-bloecks-reject');
+                sortableInstances.push(Sortable.create(zone, options({
+                    swapThreshold: 0.65,
+                    emptyInsertThreshold: 24,
+                    group: {
+                        name: 'bloecks',
+                        put: function(to, from, item) {
+                            return !reject || !(item.matches(reject) || item.querySelector(reject));
+                        }
+                    }
+                })));
+            });
         } catch (error) {
             console.error('BLOECKS: Error creating sortable:', error);
         }
     }
-    
+
     function updateSliceOrder(evt) {
         var draggedElement = evt.item;
         var sliceId = draggedElement.getAttribute('data-slice-id');
@@ -253,12 +278,16 @@ var BLOECKS = (function($) {
         }
         
         // Get all slice IDs in new order from wrapper elements
+        // (dazu je Slice die Ablagefläche, in der er liegt – leer = Hauptliste)
         var sliceOrder = [];
+        var dropzones = {};
         var containers = document.querySelectorAll('.bloecks-dragdrop');
         containers.forEach(function(container) {
             var id = container.getAttribute('data-slice-id');
             if (id) {
                 sliceOrder.push(id);
+                var zone = container.parentNode && container.parentNode.closest ? container.parentNode.closest('[data-bloecks-dropzone]') : null;
+                dropzones[id] = zone ? zone.getAttribute('data-bloecks-dropzone') : '';
             }
         });
         
@@ -272,11 +301,13 @@ var BLOECKS = (function($) {
                 'function': 'update_order',
                 'article': articleId,
                 'clang': clangId,
-                'order': JSON.stringify(sliceOrder)
+                'order': JSON.stringify(sliceOrder),
+                'dropzones': JSON.stringify(dropzones)
             },
             success: function(response) {
-                // Ein AddOn hat die Reihenfolge angepasst (BLOECKS_UPDATE_ORDER): neu laden, damit die Anzeige stimmt
-                if (response && response.reload_needed) {
+                // Ein AddOn hat die Reihenfolge angepasst (BLOECKS_UPDATE_ORDER) oder der Block hat die Liste
+                // gewechselt (Ablagefläche): neu laden, damit die Anzeige stimmt
+                if (response && (response.reload_needed || evt.from !== evt.to)) {
                     window.location.reload();
                     return;
                 }

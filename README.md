@@ -9,6 +9,7 @@ Schlankes REDAXO AddOn für Copy/Cut/Paste und Drag & Drop Sortierung von Slices
 - Kopieren/Einfügen übernimmt alle Spalten eines Slices, auch die, die andere AddOns an `rex_article_slice` ergänzen
 - Einfügen über Ajax und über URL-Parameter nutzt denselben Code (`FriendsOfRedaxo\Bloecks\Clipboard`)
 - Drag & Drop lädt die Seite neu, wenn ein AddOn die Reihenfolge angepasst hat
+- Ablageflächen für Drag & Drop: Listen mit `data-bloecks-dropzone` werden mit der Hauptliste verbunden (z. B. Spalten), `BLOECKS_UPDATE_ORDER` erhält dazu den Parameter `dropzones`
 
 ### 5.3.2
 - Scope-Fix für Toast-Erkennung: Konvertierung von Backend-Alerts zu BLOECKS-Toasts erfolgt nur noch für BLOECKS-eigene, markierte Meldungen.
@@ -124,7 +125,24 @@ npm run update-sortable
 | `BLOECKS_CLIPBOARD_SLICES` | Liste der Slice-IDs (zunächst nur der gewählte Slice) | `slice_id`, `article_id`, `clang_id`, `ctype_id`, `revision`, `module_id`, `action` (`copy`/`cut`) | Zusammengehörige Slices gemeinsam kopieren/ausschneiden. Es zählen nur Slices aus demselben Artikel, ctype und derselben Revision; eingefügt wird in ihrer bisherigen Reihenfolge. |
 | `BLOECKS_PASTE_PRIORITY` | Priorität, an der eingefügt wird | `article_id`, `clang_id`, `ctype_id`, `revision`, `target_slice_id`, `position`, `action`, `slices` (Daten der einzufügenden Slices) | Einfügeposition anpassen. |
 | `BLOECKS_SLICES_PASTED` | IDs der neuen Slices (nur lesend) | wie `BLOECKS_PASTE_PRIORITY` | Nacharbeiten, z. B. eigene Spalten der neuen Slices setzen. |
-| `BLOECKS_UPDATE_ORDER` | Neue Reihenfolge (Slice-IDs) beim Drag & Drop | `article_id`, `clang_id`, `requested_order` | Reihenfolge anpassen. Weicht sie vom Ergebnis des Ziehens ab, lädt das Backend neu. |
+| `BLOECKS_UPDATE_ORDER` | Neue Reihenfolge (Slice-IDs) beim Drag & Drop | `article_id`, `clang_id`, `requested_order`, `dropzones` (Slice-ID → Schlüssel der Ablagefläche, `''` = Hauptliste) | Reihenfolge anpassen, eigene Daten aus der Ablagefläche setzen. Weicht die Reihenfolge vom Ergebnis des Ziehens ab oder wechselt ein Block die Liste, lädt das Backend neu. |
+
+### Ablageflächen für Drag & Drop
+
+Eigene Listen im Backend (z. B. die Spalten eines Layouts) lassen sich mit der Hauptliste verbinden. Die Liste bekommt
+`data-bloecks-dropzone="<schlüssel>"`, ihre Einträge sind die `.bloecks-dragdrop`-Wrapper der Slices. Mit
+`data-bloecks-reject="<Selektor>"` weist sie Blöcke ab, die den Selektor enthalten (etwa ein weiteres Layout). Wer die
+Listen nach dem Laden von bloecks aufbaut, ruft danach `BLOECKS.destroy(); BLOECKS.init();` auf. Ob bloecks das kann,
+steht in `rex.bloecks.dropzones`.
+
+```html
+<ul data-bloecks-dropzone="my_columns:42:2" data-bloecks-reject=".my-layout">
+    <li class="bloecks-dragdrop" data-slice-id="…">…</li>
+</ul>
+```
+
+Beim Speichern kommt im Extension Point `BLOECKS_UPDATE_ORDER` der Parameter `dropzones` mit, z. B.
+`[17 => '', 18 => 'my_columns:42:2']`.
 
 Beispiel: ein Layout-Modul nimmt seine Inhalte beim Kopieren mit.
 

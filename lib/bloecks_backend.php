@@ -89,6 +89,8 @@ class Backend
                     'perm_order' => $user->hasPerm('bloecks[]') || $user->hasPerm('bloecks[order]'),
                     'enable_copy_paste' => $loadCopyPasteAssets,
                     'enable_drag_drop' => $loadDragDropAssets,
+                    // Listen mit data-bloecks-dropzone werden mit der Hauptliste verbunden (siehe Clipboard-Doku)
+                    'dropzones' => true,
                 ]);
 
                 // Load SortableJS for drag & drop only if drag & drop is enabled and user has permissions

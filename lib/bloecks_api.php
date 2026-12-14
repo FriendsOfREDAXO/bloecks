@@ -52,12 +52,21 @@ class Api extends rex_api_function
 
             $order = array_values(array_filter(array_map('intval', (array) $order)));
 
+            // Ablagefläche je Slice (data-bloecks-dropzone, '' = Hauptliste) – für AddOns mit eigenen Listen
+            $dropzones = [];
+            foreach ((array) json_decode(rex_request('dropzones', 'string', ''), true) as $id => $zone) {
+                if (is_scalar($zone)) {
+                    $dropzones[(int) $id] = (string) $zone;
+                }
+            }
+
             // AddOns können die neue Reihenfolge anpassen (z. B. zusammengehörige Slices beisammen halten)
             $requested = $order;
             $order = array_values(array_filter(array_map('intval', (array) rex_extension::registerPoint(new rex_extension_point('BLOECKS_UPDATE_ORDER', $order, [
                 'article_id' => $article_id,
                 'clang_id' => $article_clang,
                 'requested_order' => $requested,
+                'dropzones' => $dropzones,
             ])))));
 
             $sql = rex_sql::factory();

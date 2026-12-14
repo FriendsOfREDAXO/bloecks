@@ -23,7 +23,11 @@ use function in_array;
  * - BLOECKS_CLIPBOARD_SLICES: Liste der Slice-IDs, die beim Kopieren/Ausschneiden gemeinsam in die Zwischenablage kommen
  * - BLOECKS_PASTE_PRIORITY: Priorität, an der eingefügt wird
  * - BLOECKS_SLICES_PASTED: IDs der neu eingefügten Slices (nur lesend)
- * - BLOECKS_UPDATE_ORDER: neue Reihenfolge beim Drag & Drop (in Api)
+ * - BLOECKS_UPDATE_ORDER: neue Reihenfolge beim Drag & Drop (in Api); Parameter dropzones = [Slice-ID => Ablagefläche]
+ *
+ * Ablageflächen: Eine Liste im Backend mit data-bloecks-dropzone="<schlüssel>" wird mit der Hauptliste verbunden;
+ * Blöcke (ihre .bloecks-dragdrop-Wrapper) lassen sich hinein- und herausziehen. data-bloecks-reject="<Selektor>"
+ * weist Blöcke ab, die den Selektor enthalten. Nach einem Wechsel der Liste lädt das Backend neu.
  */
 class Clipboard
 {
