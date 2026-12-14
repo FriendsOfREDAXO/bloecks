@@ -396,7 +396,7 @@ body.bloecks-drag-active .bloecks-clipboard-dropdown {
 
 :is(.bloecks-dragdrop, .bloecks-compact).is--compact {
     position: relative;
-    margin-top: 22px;
+    margin-top: 32px;
 }
 
 :is(.bloecks-dragdrop, .bloecks-compact).is--compact .rex-slice-select {
@@ -410,7 +410,7 @@ body.bloecks-drag-active .bloecks-clipboard-dropdown {
 
 :is(.bloecks-dragdrop, .bloecks-compact).is--compact .rex-slice-select > .dropdown {
     position: absolute;
-    top: -11px;
+    top: -16px;
     left: 0;
     right: 0;
     width: auto;
@@ -421,13 +421,12 @@ body.bloecks-drag-active .bloecks-clipboard-dropdown {
     transition: opacity 0.2s ease;
 }
 
-/* 20px hoch: passt ganz in die 22px-Lücke und verdeckt den Slice-Kopf nicht */
+/* 30px hoch: passt ganz in die 32px-Lücke und verdeckt den Slice-Kopf nicht */
 :is(.bloecks-dragdrop, .bloecks-compact).is--compact .rex-slice-select > .dropdown > .btn {
-    height: 20px;
+    height: 30px;
     padding-top: 0;
     padding-bottom: 0;
-    font-size: 12px;
-    line-height: 18px;
+    line-height: 28px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
