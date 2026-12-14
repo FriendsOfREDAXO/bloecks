@@ -4,6 +4,9 @@ Schlankes REDAXO AddOn für Copy/Cut/Paste und Drag & Drop Sortierung von Slices
 
 ## Changelog
 
+### 5.4.0-beta2
+- Kompakt-Modus: Leiste „Block hinzufügen“ größer (30 px in 32 px Lücke, normale Schriftgröße)
+
 ### 5.4.0-beta1
 - **Einfüge-Overlay schlanker** ([#185](https://github.com/FriendsOfREDAXO/bloecks/issues/185)): statt Auswahlliste für die Position zwei Knöpfe „Darüber einfügen“ und „Darunter einfügen“, „Leeren“ in der Fußzeile. Bei mehreren Einträgen bleiben die Häkchen – die Knöpfe fügen alle markierten Einträge in der Reihenfolge des Kopierens ein. Die eingestellte Standardposition ist grün hervorgehoben.
 - **Drag & Drop** ([#183](https://github.com/FriendsOfREDAXO/bloecks/issues/183)): Beim Ziehen springt nichts mehr – Rahmen per `outline` statt Padding, Margin oder Skalierung. Gegriffen wird am eigenen Kopf des Slices; Panels im Modul-Inhalt (MForm, MBlock, Gridblock …) starten kein Ziehen mehr und bekommen keinen Griff-Look.
