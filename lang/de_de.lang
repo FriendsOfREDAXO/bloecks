@@ -71,3 +71,27 @@ bloecks_select_none = Auswahl aufheben
 # Compact Mode Feature
 bloecks_enable_compact_mode = Kompakt-Modus aktivieren
 bloecks_compact_mode_notice = Block-Hinzufügen-Menü wird ausgeblendet und erscheint nur beim Hover über Slices
+
+# Hinweise am Einfügen-Button und Meldungen
+bloecks_paste_tooltip_multi = Zwischenablage ({0} Elemente) – {1}
+bloecks_paste_tooltip_single = {0}: „{1}“ aus „{2}“ (ID: {3}) – {4}
+bloecks_paste_tooltip_insert = Fügt ein: „{0}“
+bloecks_paste_tooltip_insert_from = Fügt ein: „{0}“ aus „{1}“ (ID: {2})
+bloecks_slices_inserted = {0} von {1} Elementen eingefügt
+bloecks_multi_clipboard_hint = <strong>Hinweis:</strong> Zusätzlich brauchen Benutzer das Recht „bloecks[multi]“ (Administratoren haben es immer).
+
+# JavaScript
+bloecks_js_order_saved = Reihenfolge gespeichert
+bloecks_js_order_error = Die Reihenfolge konnte nicht gespeichert werden
+bloecks_js_processing = Wird verarbeitet …
+bloecks_js_unknown_error = Unbekannter Fehler
+bloecks_js_network_error = Netzwerkfehler – bitte erneut versuchen
+bloecks_js_clipboard_one = Zwischenablage (1 Element)
+bloecks_js_paste_position = Einfügeposition
+bloecks_js_clear = Leeren
+bloecks_js_clear_error = Die Zwischenablage konnte nicht geleert werden
+bloecks_js_copied_from = kopiert aus: {0} (ID: {1})
+bloecks_js_cut_from = ausgeschnitten aus: {0} (ID: {1})
+bloecks_js_none_selected = Keine Elemente ausgewählt
+bloecks_js_pasting = Füge {0} Elemente ein …
+bloecks_js_paste_error = Fehler beim Einfügen

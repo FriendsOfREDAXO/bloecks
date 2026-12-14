@@ -4,11 +4,16 @@ Schlankes REDAXO AddOn für Copy/Cut/Paste und Drag & Drop Sortierung von Slices
 
 ## Changelog
 
-### 5.4.0 (in Arbeit)
+### 5.4.0-beta1
 - Neue Extension Points, damit AddOns mehrere Slices als Einheit behandeln können (z. B. ein Spalten-Layout mit seinen Inhalten): `BLOECKS_CLIPBOARD_SLICES`, `BLOECKS_PASTE_PRIORITY`, `BLOECKS_SLICES_PASTED`, `BLOECKS_UPDATE_ORDER`
 - Kopieren/Einfügen übernimmt alle Spalten eines Slices, auch die, die andere AddOns an `rex_article_slice` ergänzen
 - Einfügen über Ajax und über URL-Parameter nutzt denselben Code (`FriendsOfRedaxo\Bloecks\Clipboard`)
 - Drag & Drop lädt die Seite neu, wenn ein AddOn die Reihenfolge angepasst hat
+- Einfügen vereinheitlicht: ein Weg für ein und mehrere Elemente (`function=paste`, `multi_paste` bleibt als Alias). Standardposition immer aus den Einstellungen, Reihenfolge wie beim Kopieren, ausgeschnittene Elemente verlassen danach in beiden Fällen die Zwischenablage
+- Alle Texte in JavaScript und PHP über die Sprachdateien (`rex.bloecks.i18n`); Modul- und Artikelnamen im Dropdown werden maskiert
+- CSS mit Variablen für hell und dunkel (rund 400 Zeilen weniger); das Dropdown wird nur noch dunkel, wenn das REDAXO-Theme dunkel ist oder auf „Automatisch“ steht – nicht mehr bei hellem Theme und dunklem System
+- Kompakt-Modus ohne Drag & Drop zeigt keinen Ziehgriff mehr; Hervorheben nach dem Einfügen per CSS-Animation (berücksichtigt „Bewegung reduzieren“)
+- Sicherheit: die API prüft jetzt das CSRF-Token
 - Aufgeräumt (rund 1.150 Zeilen weniger, Verhalten unverändert): tote Extension-Point-Handler und Umgehungen für slice_id=0, nie aufgerufene Methoden, ungenutzter Aktionsweg über `bloecks_action`, ungenutztes CSS und doppelte Sprachschlüssel entfernt
 - Ein Startweg im JavaScript (`rex:ready`) statt sieben, kein MutationObserver mehr; beim Laden eine Abfrage des Zwischenablage-Status statt bis zu fünf
 - Kein Inline-Skript mehr im Backend (CSP): Einstellungen kommen über `rex.bloecks` (`multi_clipboard`, `paste_position`); Toasts ohne Inline-Handler und Inline-Styles

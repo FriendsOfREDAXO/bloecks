@@ -27,7 +27,7 @@ $select->addOption(rex_i18n::msg('bloecks_paste_position_before'), 'before');
 $field = $form->addCheckboxField('enable_multi_clipboard');
 $field->setLabel(rex_i18n::msg('bloecks_enable_multi_clipboard'));
 $field->addOption(rex_i18n::msg('bloecks_active'), 1);
-$field->setNotice(rex_i18n::msg('bloecks_multi_clipboard_notice') . '<br><strong>Hinweis:</strong> Multi-Clipboard ist nur verfügbar, wenn diese Einstellung aktiviert ist. Zusätzlich benötigen Benutzer die "bloecks[multi]"-Berechtigung (Administratoren haben automatisch Zugriff).');
+$field->setNotice(rex_i18n::msg('bloecks_multi_clipboard_notice') . '<br>' . rex_i18n::rawMsg('bloecks_multi_clipboard_hint'));
 
 $field = $form->addCheckboxField('enable_compact_mode');
 $field->setLabel(rex_i18n::msg('bloecks_enable_compact_mode'));

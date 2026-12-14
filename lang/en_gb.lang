@@ -66,3 +66,31 @@ bloecks_paste_selected = Paste selected
 bloecks_clear_clipboard = Clipboard cleared
 bloecks_select_all = Select all
 bloecks_select_none = Deselect all
+
+# Paste button hints and messages
+bloecks_paste_tooltip_multi = Clipboard ({0} items) – {1}
+bloecks_paste_tooltip_single = {0}: "{1}" from "{2}" (ID: {3}) – {4}
+bloecks_paste_tooltip_insert = Inserts: "{0}"
+bloecks_paste_tooltip_insert_from = Inserts: "{0}" from "{1}" (ID: {2})
+bloecks_slices_inserted = {0} of {1} items inserted
+bloecks_multi_clipboard_hint = <strong>Note:</strong> Users also need the permission "bloecks[multi]" (administrators always have it).
+
+# JavaScript
+bloecks_js_order_saved = Order saved
+bloecks_js_order_error = The order could not be saved
+bloecks_js_processing = Processing …
+bloecks_js_unknown_error = Unknown error
+bloecks_js_network_error = Network error – please try again
+bloecks_js_clipboard_one = Clipboard (1 item)
+bloecks_js_paste_position = Paste position
+bloecks_js_clear = Clear
+bloecks_js_clear_error = The clipboard could not be cleared
+bloecks_js_copied_from = copied from: {0} (ID: {1})
+bloecks_js_cut_from = cut from: {0} (ID: {1})
+bloecks_js_none_selected = No items selected
+bloecks_js_pasting = Inserting {0} items …
+bloecks_js_paste_error = Error while inserting
+
+# Compact Mode Feature
+bloecks_enable_compact_mode = Enable compact mode
+bloecks_compact_mode_notice = The add block menu is hidden and only appears when hovering over slices

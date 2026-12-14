@@ -226,38 +226,26 @@ var BLOECKS = (function($) {
             }
         });
         
-        // AJAX request to update order using rex_api_bloecks
-        $.ajax({
-            url: 'index.php',
-            type: 'POST',
-            dataType: 'json',
-            data: {
-                'rex-api-call': 'bloecks',
-                'function': 'update_order',
-                'article': articleId,
-                'clang': clangId,
-                'order': JSON.stringify(sliceOrder),
-                'dropzones': JSON.stringify(dropzones)
-            },
-            success: function(response) {
-                // Ein AddOn hat die Reihenfolge angepasst (BLOECKS_UPDATE_ORDER) oder der Block hat die Liste
-                // gewechselt (Ablagefläche): neu laden, damit die Anzeige stimmt
-                if (response && (response.reload_needed || evt.from !== evt.to)) {
-                    window.location.reload();
-                    return;
-                }
-
-                BLOECKS.showToast('Slice-Reihenfolge aktualisiert', 'success', 3000);
-            },
-            error: function(xhr, status, error) {
-                console.error('BLOECKS: Failed to update order', error);
-                BLOECKS.showToast('Fehler beim Aktualisieren der Reihenfolge', 'error', 5000);
-                // Revert visual changes on error
-                evt.to.insertBefore(evt.item, evt.to.children[evt.oldIndex]);
+        api('update_order', {
+            article: articleId,
+            clang: clangId,
+            order: JSON.stringify(sliceOrder),
+            dropzones: JSON.stringify(dropzones)
+        }).done(function(response) {
+            // Ein AddOn hat die Reihenfolge angepasst (BLOECKS_UPDATE_ORDER) oder der Block hat die Liste
+            // gewechselt (Ablagefläche): neu laden, damit die Anzeige stimmt
+            if (response && (response.reload_needed || evt.from !== evt.to)) {
+                window.location.reload();
+                return;
             }
+            showToast(t('order_saved'), 'success', 3000);
+        }).fail(function() {
+            showToast(t('order_error'), 'error', 5000);
+            // Ansicht zurücksetzen
+            evt.from.insertBefore(evt.item, evt.from.children[evt.oldIndex] || null);
         });
     }
-    
+
     function destroy() {
         sortableInstances.forEach(function(sortable) {
             if (sortable && typeof sortable.destroy === 'function') {
@@ -362,45 +350,13 @@ var BLOECKS = (function($) {
                 }
                 
                 if (rexSliceElement) {
-                    
-                    // Enhanced highlight effect with zoom and glow on .rex-slice
-                    rexSliceElement.style.transition = 'all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
-                    rexSliceElement.style.transform = 'scale(1.02)';
-                    rexSliceElement.style.boxShadow = '0 8px 32px rgba(40, 167, 69, 0.4), 0 0 0 3px rgba(40, 167, 69, 0.3)';
-                    rexSliceElement.style.backgroundColor = 'rgba(40, 167, 69, 0.08)';
-                    rexSliceElement.style.borderRadius = '8px';
-                    rexSliceElement.style.position = 'relative';
-                    rexSliceElement.style.zIndex = '10';
-                    
-                    // First phase: zoom in and glow (400ms)
-                    setTimeout(function() {
-                        rexSliceElement.style.transform = 'scale(1.01)';
-                        rexSliceElement.style.boxShadow = '0 6px 24px rgba(40, 167, 69, 0.3), 0 0 0 2px rgba(40, 167, 69, 0.2)';
-                    }, 200);
-                    
-                    // Second phase: start fading (after 800ms)
-                    setTimeout(function() {
-                        rexSliceElement.style.transition = 'all 0.8s ease-out';
-                        rexSliceElement.style.transform = 'scale(1)';
-                        rexSliceElement.style.boxShadow = '0 2px 8px rgba(40, 167, 69, 0.1)';
-                        rexSliceElement.style.backgroundColor = 'rgba(40, 167, 69, 0.02)';
-                    }, 800);
-                    
-                    // Final phase: complete fade out (after 1.6s)
-                    setTimeout(function() {
-                        rexSliceElement.style.transform = '';
-                        rexSliceElement.style.boxShadow = '';
-                        rexSliceElement.style.backgroundColor = '';
-                        rexSliceElement.style.borderRadius = '';
-                        rexSliceElement.style.position = '';
-                        rexSliceElement.style.zIndex = '';
-                        // Reset transition after animation
-                        setTimeout(function() {
-                            rexSliceElement.style.transition = '';
-                        }, 800);
-                    }, 1600);
+                    // kurz hervorheben (Animation in bloecks.css)
+                    rexSliceElement.classList.remove('bloecks-highlight');
+                    void rexSliceElement.offsetWidth;
+                    rexSliceElement.classList.add('bloecks-highlight');
+                    setTimeout(function() { rexSliceElement.classList.remove('bloecks-highlight'); }, 2400);
                 }
-                
+
             } catch (e) {
                 console.error('Error during scrolling:', e);
             }
@@ -427,375 +383,262 @@ var BLOECKS = (function($) {
         }, 100);
     });
 
-    // Initialize copy/paste handlers for AJAX operations
-    function initCopyPasteHandlers() {
-        // Handle copy/cut buttons
-        $(document).off('click', '.bloecks-copy, .bloecks-cut').on('click', '.bloecks-copy, .bloecks-cut', function(e) {
-            e.preventDefault();
-            
-            var $this = $(this);
-            var action = $this.hasClass('bloecks-copy') ? 'copy' : 'cut';
-            var sliceId = $this.data('slice-id');
-            
-            if (!sliceId) {
-                showToast('Fehler: Slice-ID nicht gefunden', 'error');
-                return;
-            }
-            
-            performCopyPasteAction(action, { slice_id: sliceId });
-        });
-        
-        // Handle paste buttons  
-        $(document).off('click', '.bloecks-paste').on('click', '.bloecks-paste', function(e) {
-            e.preventDefault();
-            
-            var $this = $(this);
-            
-            // Check if we have any clipboard items
-            if (multiClipboard.length === 0) {
-                showToast('Zwischenablage ist leer', 'warning');
-                return;
-            }
-            
-            // Always show dropdown if we have clipboard items (user can also clear clipboard)
-            showClipboardDropdown($this);
-        });
+    // ------------------------------------------------------------------ Hilfen
+    function cfg() {
+        return (window.rex && rex.bloecks) || {};
     }
-    
-    function performCopyPasteAction(action, params) {
-        // Show loading toast with unique ID
-        var loadingToastId = 'bloecks-loading-' + Date.now();
-        var loadingToast = showToast('Wird verarbeitet...', 'info', 30000, loadingToastId);
-        
-        var data = {
-            'function': action,  // Use 'function' parameter like the existing API
-            'rex-api-call': 'bloecks'  // Use the existing API
-        };
-        
-        // Merge parameters
-        for (var key in params) {
-            data[key] = params[key];
+
+    // Text aus rex.bloecks.i18n, Platzhalter {0}, {1} …
+    function t(key) {
+        var text = (cfg().i18n && cfg().i18n[key]) || key;
+        for (var i = 1; i < arguments.length; i++) {
+            text = text.split('{' + (i - 1) + '}').join(arguments[i]);
         }
-        
-        $.ajax({
+        return text;
+    }
+
+    function esc(value) {
+        return $('<div>').text(value === undefined || value === null ? '' : String(value)).html();
+    }
+
+    // Aufruf der bloecks-API (mit CSRF-Token)
+    function api(fn, data) {
+        return $.ajax({
             url: 'index.php',
             type: 'POST',
             dataType: 'json',
-            data: data,
-            success: function(response) {
-                // Remove loading toast first
-                removeToast(loadingToastId);
-                
-                
-                if (response.success) {
-                    showToast(response.message, 'success', 2500);
-                    
-                    // Always add to multi-clipboard on successful copy/cut
-                    if ((action === 'copy' || action === 'cut') && response.clipboard_item) {
-                        addToMultiClipboard(response.clipboard_item);
-                    }
-                    
-                    // Scroll-Position für copy/cut speichern, für paste den Ziel-Slice
-                    if (action === 'paste' && response.reload_needed) {
-                        // Store scroll target in sessionStorage for after reload
-                        if (response.scroll_to_slice && response.new_slice_id) {
-                            sessionStorage.setItem('bloecks_scroll_target', response.new_slice_id);
-                        }
-                    } else if (action === 'copy' || action === 'cut') {
-                        // Für copy/cut: aktuelle Scroll-Position speichern
-                        sessionStorage.setItem('bloecks_scroll_position', window.pageYOffset || document.documentElement.scrollTop);
-                    }
-                    
-                    // PJAX reload für alle Aktionen (copy/cut/paste) für Button-State Updates
-                    setTimeout(function() {
-                        // Use the correct PJAX method like REDAXO core does
-                        $.pjax({
-                            url: getCleanUrlForReload(),
-                            container: '#rex-js-page-main-content',
-                            fragment: '#rex-js-page-main-content',
-                            push: false // Important: don't push to history
-                        }).done(function() {
-                            // After PJAX reload, restore button states based on clipboard
-                            setTimeout(function() {
-                                updateAllButtonStates();
-                            }, 100);
-                        });
-                    }, 800); // Shorter wait time
-                } else {
-                    showToast(response.message || 'Unbekannter Fehler', 'error');
-                }
-            },
-            error: function(xhr, status, error) {
-                // Remove loading toast first
-                removeToast(loadingToastId);
-                showToast('Netzwerk-Fehler bei der Verarbeitung', 'error');
-                console.error('BLOECKS AJAX Error:', error);
-            }
+            data: $.extend({ 'rex-api-call': 'bloecks', 'function': fn, '_csrf_token': cfg().token }, data || {})
         });
     }
-    
-    // Helper function to get clean URL for PJAX reloads (removes edit-specific parameters)
-    function getCleanUrlForReload() {
-        var currentUrl = new URL(window.location.href);
-        var params = currentUrl.searchParams;
-        
-        // Remove problematic parameters that should not persist after paste operations
-        params.delete('function');
-        params.delete('slice_id');
-        params.delete('save');
-        params.delete('update');
-        
-        return currentUrl.toString();
+
+    // Inhalt neu laden (PJAX wie der Core), ohne Bearbeiten-Parameter
+    function reloadContent(delay) {
+        setTimeout(function() {
+            var url = new URL(window.location.href);
+            ['function', 'slice_id', 'save', 'update'].forEach(function(p) { url.searchParams.delete(p); });
+            $.pjax({ url: url.toString(), container: '#rex-js-page-main-content', fragment: '#rex-js-page-main-content', push: false });
+        }, delay || 0);
     }
-    
-    // Public API
-    // Multi-Clipboard functionality
+
+    // ------------------------------------------------------------------ Kopieren, Ausschneiden, Einfügen
     var multiClipboard = [];
-    var isMultiClipboardEnabled = !!(window.rex && rex.bloecks && rex.bloecks.multi_clipboard);
+    var isMultiClipboardEnabled = !!cfg().multi_clipboard;
     var activeDropdown = null;
-    var currentPastePosition = (window.rex && rex.bloecks && rex.bloecks.paste_position) || 'after';
+    var currentPastePosition = cfg().paste_position || 'after';
+
+    function initCopyPasteHandlers() {
+        $(document).off('click', '.bloecks-copy, .bloecks-cut').on('click', '.bloecks-copy, .bloecks-cut', function(e) {
+            e.preventDefault();
+            var sliceId = $(this).data('slice-id');
+            if (!sliceId) {
+                showToast(t('slice_id_missing'), 'error');
+                return;
+            }
+            copyOrCut($(this).hasClass('bloecks-copy') ? 'copy' : 'cut', sliceId);
+        });
+
+        $(document).off('click', '.bloecks-paste').on('click', '.bloecks-paste', function(e) {
+            e.preventDefault();
+            showClipboardDropdown($(this));
+        });
+    }
+
+    function copyOrCut(action, sliceId) {
+        var loading = showToast(t('processing'), 'info', 30000);
+        api(action, { slice_id: sliceId }).done(function(response) {
+            removeToast(loading);
+            if (!response.success) {
+                showToast(response.message || t('unknown_error'), 'error');
+                return;
+            }
+            showToast(response.message, 'success');
+            if (response.clipboard_item) {
+                addToMultiClipboard(response.clipboard_item);
+            }
+            // nach dem Neuladen an derselben Stelle weiter
+            sessionStorage.setItem('bloecks_scroll_position', window.pageYOffset || document.documentElement.scrollTop);
+            reloadContent(800);
+        }).fail(function() {
+            removeToast(loading);
+            showToast(t('network_error'), 'error');
+        });
+    }
+
+    // Einfügen – ein Weg für ein und mehrere Elemente; indexes leer = alle
+    function paste($button, indexes) {
+        var articleId = $button.data('article-id');
+        var clangId = $button.data('clang-id');
+        if (!articleId || !clangId) {
+            showToast(t('missing_parameters'), 'error');
+            return;
+        }
+        hideClipboardDropdown();
+
+        var count = indexes.length || multiClipboard.length;
+        var loading = showToast(count > 1 ? t('pasting', count) : t('processing'), 'info', 30000);
+        api('paste', {
+            selected_items: JSON.stringify(indexes),
+            bloecks_target: $button.data('target-slice') || 0,
+            article_id: articleId,
+            clang: clangId,
+            ctype: $button.data('ctype-id') || 1,
+            paste_position: currentPastePosition
+        }).done(function(response) {
+            removeToast(loading);
+            if (!response.success) {
+                showToast(response.message || t('paste_error'), 'error');
+                return;
+            }
+            showToast(response.message, 'success');
+            if (response.new_slice_id) {
+                sessionStorage.setItem('bloecks_scroll_target', response.new_slice_id);
+            }
+            reloadContent(800);
+        }).fail(function() {
+            removeToast(loading);
+            showToast(t('paste_error'), 'error');
+        });
+    }
 
     function setMultiClipboardEnabled(enabled) {
         isMultiClipboardEnabled = enabled;
     }
 
     function addToMultiClipboard(item) {
-        // Check if item already exists (by slice_id)
-        var existingIndex = multiClipboard.findIndex(function(clipItem) {
-            return clipItem.source_slice_id === item.source_slice_id;
+        var existing = multiClipboard.findIndex(function(clip) {
+            return clip.source_slice_id === item.source_slice_id;
         });
-        
-        if (existingIndex !== -1) {
-            // Update existing item
-            multiClipboard[existingIndex] = item;
-        } else {
-            // Add new item
+        if (existing !== -1) {
+            multiClipboard[existing] = item;
+        } else if (isMultiClipboardEnabled) {
             multiClipboard.push(item);
+        } else {
+            multiClipboard = [item];
         }
-        
         updatePasteButtons();
-        // Update button states after adding
         updateAllButtonStates();
     }
 
-    // Update all copy/cut button states based on current clipboard
+    // Kopieren/Ausschneiden-Buttons der Elemente in der Zwischenablage markieren
     function updateAllButtonStates() {
-        // Reset all buttons first
-        $('.bloecks-copy, .bloecks-cut').each(function() {
-            var $btn = $(this);
-            $btn.removeClass('btn-success')
-                .removeClass('active')
-                .removeAttr('data-bloecks-cutncopy-iscopied');
-        });
-        
-        // Mark buttons for items in clipboard
+        $('.bloecks-copy, .bloecks-cut').removeClass('btn-success active').removeAttr('data-bloecks-cutncopy-iscopied');
         multiClipboard.forEach(function(item) {
-            var sliceId = item.source_slice_id;
-            var action = item.action;
-            var selector = '.bloecks-' + action + '[data-slice-id="' + sliceId + '"]';
-            
-            $(selector).each(function() {
-                var $btn = $(this);
-                $btn.addClass('btn-success')
-                    .addClass('active')
-                    .attr('data-bloecks-cutncopy-iscopied', 'true');
-            });
+            $('.bloecks-' + item.action + '[data-slice-id="' + item.source_slice_id + '"]')
+                .addClass('btn-success active')
+                .attr('data-bloecks-cutncopy-iscopied', 'true');
         });
+    }
+
+    // Den Hinweistext setzt PHP beim Rendern; hier nur die Markierung für mehrere Elemente
+    function updatePasteButtons() {
+        $('.bloecks-paste').toggleClass('has-multiple', multiClipboard.length > 1);
     }
 
     function clearMultiClipboard() {
-        // Clear local clipboard
         multiClipboard = [];
         updatePasteButtons();
         hideClipboardDropdown();
-        
-        // Clear server-side clipboard
-        var data = {
-            'function': 'clear_clipboard',
-            'rex-api-call': 'bloecks'
-        };
-        
-        $.ajax({
-            url: 'index.php',
-            type: 'POST',
-            dataType: 'json',
-            data: data,
-            success: function(response) {
-                if (response.success) {
-                    showToast(response.message, 'success');
-                    
-                    // Force PJAX reload to update button states
-                    setTimeout(function() {
-                        $.pjax({
-                            url: getCleanUrlForReload(),
-                            container: '#rex-js-page-main-content',
-                            fragment: '#rex-js-page-main-content',
-                            push: false // Important: don't push to history
-                        });
-                    }, 800);
-                } else {
-                    showToast('Fehler beim Leeren der Zwischenablage', 'error');
-                }
-            },
-            error: function() {
-                showToast('Fehler beim Leeren der Zwischenablage', 'error');
-            }
-        });
-    }
-
-    function updatePasteButtons() {
-        $('.bloecks-paste').each(function() {
-            var $btn = $(this);
-            
-            if (multiClipboard.length > 1) {
-                // Multiple items - show dropdown indicator
-                $btn.addClass('has-multiple');
-                var title = $btn.attr('title');
-                if (title && !title.includes('(')) {
-                    $btn.attr('title', title + ' (' + multiClipboard.length + ' Elemente)');
-                }
-            } else if (multiClipboard.length === 1) {
-                // Single item - show detailed info
-                $btn.removeClass('has-multiple');
-                var item = multiClipboard[0];
-                if (item && item.source_info) {
-                    var actionText = item.action === 'cut' ? 'ausgeschnittenes' : 'kopiertes';
-                    var newTitle = actionText + ': "' + item.source_info.module_name + '" aus "' + item.source_info.article_name + '" (ID: ' + item.source_info.article_id + ')';
-                    $btn.attr('title', newTitle);
-                }
+        api('clear_clipboard').done(function(response) {
+            if (response.success) {
+                showToast(response.message, 'success');
+                reloadContent(800);
             } else {
-                // No items - disable button visually
-                $btn.removeClass('has-multiple');
-                $btn.attr('title', 'Zwischenablage ist leer');
+                showToast(t('clear_error'), 'error');
             }
+        }).fail(function() {
+            showToast(t('clear_error'), 'error');
         });
     }
 
     function showClipboardDropdown($button) {
         hideClipboardDropdown();
-        
         if (multiClipboard.length === 0) {
-            showToast('Zwischenablage ist leer', 'warning');
+            showToast(t('clipboard_empty'), 'warning');
             return;
         }
-        
+
+        var several = multiClipboard.length > 1 || isMultiClipboardEnabled;
         var $dropdown = $('<div class="bloecks-clipboard-dropdown"></div>');
-        
-        // Header
-        var headerText = multiClipboard.length === 1 ? 'Zwischenablage (1 Element)' : 'Zwischenablage (' + multiClipboard.length + ' Elemente)';
-        $dropdown.append('<div class="dropdown-header">' + headerText + '</div>');
-        
-        // Paste Position Toggle
-        var $positionToggle = $('<div class="dropdown-position-toggle"></div>');
-        $positionToggle.append('<label>Einfügeposition:</label>');
-        
-        var $positionSelect = $('<select class="bloecks-position-select">');
-        $positionSelect.append('<option value="after"' + (currentPastePosition === 'after' ? ' selected' : '') + '>Nach unten (unterhalb)</option>');
-        $positionSelect.append('<option value="before"' + (currentPastePosition === 'before' ? ' selected' : '') + '>Nach oben (oberhalb)</option>');
-        
-        $positionToggle.append($positionSelect);
-        $dropdown.append($positionToggle);
-        
-        // Actions - always show for consistency
+        $dropdown.append('<div class="dropdown-header">' + esc(multiClipboard.length === 1 ? t('clipboard_one') : t('clipboard_items', multiClipboard.length)) + '</div>');
+
+        var $position = $('<div class="dropdown-position-toggle"></div>');
+        $position.append('<label>' + esc(t('paste_position')) + ':</label>');
+        $position.append(
+            '<select class="bloecks-position-select">'
+            + '<option value="after"' + (currentPastePosition === 'after' ? ' selected' : '') + '>' + esc(t('position_after')) + '</option>'
+            + '<option value="before"' + (currentPastePosition === 'before' ? ' selected' : '') + '>' + esc(t('position_before')) + '</option>'
+            + '</select>'
+        );
+        $dropdown.append($position);
+
         var $actions = $('<div class="dropdown-actions"></div>');
-        
-        // Only show selection controls if multiple items OR multi-clipboard is enabled
-        if (multiClipboard.length > 1 || isMultiClipboardEnabled) {
-            $actions.append('<button type="button" class="btn btn-xs btn-default" data-action="select-all">Alle auswählen</button>');
-            $actions.append('<button type="button" class="btn btn-xs btn-default" data-action="select-none">Auswahl aufheben</button>');
+        if (several) {
+            $actions.append('<button type="button" class="btn btn-xs btn-default" data-action="select-all">' + esc(t('select_all')) + '</button>');
+            $actions.append('<button type="button" class="btn btn-xs btn-default" data-action="select-none">' + esc(t('select_none')) + '</button>');
         }
-        
-        $actions.append('<button type="button" class="btn btn-xs btn-danger" data-action="clear">Leeren</button>');
+        $actions.append('<button type="button" class="btn btn-xs btn-danger" data-action="clear">' + esc(t('clear')) + '</button>');
         $dropdown.append($actions);
-        
-        // Items - display in chronological order (oldest first = natural order)
-        var sortedItems = multiClipboard.slice().map(function(item, index) {
-            return { item: item, originalIndex: index };
+
+        // in der Reihenfolge des Kopierens
+        multiClipboard.map(function(item, index) {
+            return { item: item, index: index };
         }).sort(function(a, b) {
-            // Sort by timestamp (oldest first) to show items in the order they were added
             return (a.item.timestamp || 0) - (b.item.timestamp || 0);
-        });
-
-        sortedItems.forEach(function(sortedItem) {
-            var item = sortedItem.item;
-            var originalIndex = sortedItem.originalIndex;
+        }).forEach(function(entry) {
+            var item = entry.item;
+            var info = item.source_info || null;
             var $item = $('<div class="bloecks-clipboard-item"></div>');
-            
-            // Only show checkbox if multiple items OR multi-clipboard enabled
-            if (multiClipboard.length > 1 || isMultiClipboardEnabled) {
-                $item.append('<input type="checkbox" checked data-index="' + originalIndex + '">');
+            if (several) {
+                $item.append('<input type="checkbox" checked data-index="' + entry.index + '">');
             }
-            
             var $info = $('<div class="bloecks-clipboard-item-info"></div>');
-            var moduleName = (item.source_info && item.source_info.module_name) ? item.source_info.module_name : 'Unbekanntes Modul';
-            
-            // Add Font Awesome icon based on action
-            var iconClass = item.action === 'cut' ? 'rex-icon rex-icon-cut' : 'rex-icon rex-icon-copy';
-            var iconStyle = item.action === 'cut' ? 'color: #dc3545; margin-right: 6px;' : 'color: #6c757d; margin-right: 6px;';
-            
-            $info.append('<div class="bloecks-clipboard-item-title"><i class="' + iconClass + '" style="' + iconStyle + '"></i>' + moduleName + '</div>');
-            if (item.source_info) {
-                var actionText = item.action === 'cut' ? 'ausgeschnitten' : 'kopiert';
-                $info.append('<div class="bloecks-clipboard-item-meta">' + actionText + ' aus: ' + item.source_info.article_name + ' (ID: ' + item.source_info.article_id + ')</div>');
+            $info.append('<div class="bloecks-clipboard-item-title"><i class="rex-icon rex-icon-' + (item.action === 'cut' ? 'cut' : 'copy') + ' bloecks-clip-icon' + (item.action === 'cut' ? ' is-cut' : '') + '"></i>' + esc((info && info.module_name) || t('unknown_module')) + '</div>');
+            if (info) {
+                $info.append('<div class="bloecks-clipboard-item-meta">' + esc(t(item.action === 'cut' ? 'cut_from' : 'copied_from', info.article_name, info.article_id)) + '</div>');
             }
-            $item.append($info);
-            
-            $dropdown.append($item);
+            $dropdown.append($item.append($info));
         });
-        
-        // Paste buttons
-        var $pasteActions = $('<div class="dropdown-actions"></div>');
-        
-        if (multiClipboard.length === 1) {
-            // Single item - simple paste
-            $pasteActions.append('<button type="button" class="btn btn-sm btn-success" data-action="paste-all">Einfügen</button>');
-        } else {
-            // Multiple items - selective paste options
-            $pasteActions.append('<button type="button" class="btn btn-sm btn-success" data-action="paste-selected">Ausgewählte einfügen</button>');
-            $pasteActions.append('<button type="button" class="btn btn-sm btn-primary" data-action="paste-all">Alle einfügen</button>');
-        }
-        
-        $dropdown.append($pasteActions);
-        
-        // Position dropdown
-        $('body').append($dropdown);
-        var buttonOffset = $button.offset();
-        $dropdown.css({
-            top: buttonOffset.top + $button.outerHeight() + 5,
-            left: Math.max(10, buttonOffset.left - ($dropdown.outerWidth() / 2) + ($button.outerWidth() / 2))
-        }).show();
-        
-        activeDropdown = $dropdown;
-        
-        // Event handlers for dropdown actions
-        setupDropdownEventHandlers($dropdown, $button);
-    }
 
-    function setupDropdownEventHandlers($dropdown, $button) {
+        var $paste = $('<div class="dropdown-actions"></div>');
+        if (multiClipboard.length === 1) {
+            $paste.append('<button type="button" class="btn btn-sm btn-success" data-action="paste-all">' + esc(t('paste')) + '</button>');
+        } else {
+            $paste.append('<button type="button" class="btn btn-sm btn-success" data-action="paste-selected">' + esc(t('paste_selected')) + '</button>');
+            $paste.append('<button type="button" class="btn btn-sm btn-primary" data-action="paste-all">' + esc(t('paste_all')) + '</button>');
+        }
+        $dropdown.append($paste);
+
+        $('body').append($dropdown);
+        var offset = $button.offset();
+        $dropdown.css({
+            top: offset.top + $button.outerHeight() + 5,
+            left: Math.max(10, offset.left - ($dropdown.outerWidth() / 2) + ($button.outerWidth() / 2))
+        }).show();
+        activeDropdown = $dropdown;
+
         $dropdown.on('click', '[data-action="select-all"]', function() {
             $dropdown.find('input[type="checkbox"]').prop('checked', true);
         });
-        
         $dropdown.on('click', '[data-action="select-none"]', function() {
             $dropdown.find('input[type="checkbox"]').prop('checked', false);
         });
-        
-        $dropdown.on('click', '[data-action="clear"]', function() {
-            clearMultiClipboard();
-        });
-        
-        $dropdown.on('click', '[data-action="paste-selected"]', function() {
-            pasteSelectedItems($button);
-        });
-        
+        $dropdown.on('click', '[data-action="clear"]', clearMultiClipboard);
         $dropdown.on('click', '[data-action="paste-all"]', function() {
-            pasteAllItems($button);
+            paste($button, []);
         });
-        
+        $dropdown.on('click', '[data-action="paste-selected"]', function() {
+            var indexes = $dropdown.find('input[type="checkbox"]:checked').map(function() {
+                return parseInt($(this).data('index'), 10);
+            }).get();
+            if (!indexes.length) {
+                showToast(t('none_selected'), 'warning');
+                return;
+            }
+            paste($button, indexes);
+        });
         $dropdown.on('change', '.bloecks-position-select', function() {
             currentPastePosition = $(this).val();
         });
-        
         $dropdown.on('click', '.bloecks-clipboard-item', function(e) {
             if (e.target.type !== 'checkbox') {
                 var $checkbox = $(this).find('input[type="checkbox"]');
@@ -811,159 +654,17 @@ var BLOECKS = (function($) {
         }
     }
 
-    function pasteSelectedItems($button) {
-        var selectedIndexes = [];
-        activeDropdown.find('input[type="checkbox"]:checked').each(function() {
-            selectedIndexes.push(parseInt($(this).data('index')));
-        });
-        
-        if (selectedIndexes.length === 0) {
-            showToast('Keine Elemente ausgewählt', 'warning');
-            return;
-        }
-        
-        // Sort selected indexes by timestamp to maintain paste order
-        selectedIndexes.sort(function(a, b) {
-            var itemA = multiClipboard[a];
-            var itemB = multiClipboard[b];
-            return (itemA.timestamp || 0) - (itemB.timestamp || 0);
-        });
-        
-        pasteMultipleItems($button, selectedIndexes);
-        hideClipboardDropdown();
-    }
-
-    function pasteAllItems($button) {
-        var allIndexes = [];
-        for (var i = 0; i < multiClipboard.length; i++) {
-            allIndexes.push(i);
-        }
-        pasteMultipleItems($button, allIndexes);
-        hideClipboardDropdown();
-    }
-
-    function pasteMultipleItems($button, indexes) {
-        var targetSlice = $button.data('target-slice') || null;
-        var articleId = $button.data('article-id');
-        var clangId = $button.data('clang-id');
-        var ctypeId = $button.data('ctype-id') || 1;
-        
-        if (!articleId || !clangId) {
-            showToast('Fehler: Artikel-Parameter fehlen', 'error');
-            return;
-        }
-        
-        // If multi-clipboard is NOT enabled AND we have only one item, use simple paste
-        if (!isMultiClipboardEnabled && indexes.length === 1) {
-            var params = {
-                'bloecks_target': targetSlice,
-                'article_id': articleId,
-                'clang': clangId,
-                'ctype': ctypeId,
-                'paste_position': currentPastePosition
-            };
-            
-            performCopyPasteAction('paste', params);
-            return;
-        }
-        
-        // Use multi-paste for multiple items or when multi-clipboard is enabled
-        // Show loading toast
-        var loadingToastId = 'bloecks-multi-paste-' + Date.now();
-        var loadingToast = showToast('Füge ' + indexes.length + ' Elemente ein...', 'info', 30000, loadingToastId);
-        
-        var data = {
-            'function': 'multi_paste',
-            'rex-api-call': 'bloecks',
-            'selected_items': JSON.stringify(indexes),
-            'bloecks_target': targetSlice,
-            'article_id': articleId,
-            'clang': clangId,
-            'ctype': ctypeId,
-            'paste_position': currentPastePosition
-        };
-        
-        $.ajax({
-            url: 'index.php',
-            type: 'POST',
-            dataType: 'json',
-            data: data,
-            success: function(response) {
-                removeToast(loadingToastId);
-                
-                if (response.success) {
-                    showToast(response.message, 'success');
-                    
-                    // Remove inserted items from local clipboard
-                    var sortedIndexes = indexes.sort(function(a, b) { return b - a; }); // Sort descending
-                    sortedIndexes.forEach(function(index) {
-                        if (multiClipboard[index] && multiClipboard[index].action === 'cut') {
-                            multiClipboard.splice(index, 1);
-                        }
-                    });
-                    updatePasteButtons();
-                    
-                    // Set scroll target if new slices were created
-                    if (response.new_slice_ids && response.new_slice_ids.length > 0) {
-                        // Scroll to the first inserted slice
-                        sessionStorage.setItem('bloecks_scroll_target', response.new_slice_ids[0]);
-                    }
-                    
-                    // Reload page to show changes
-                    setTimeout(function() {
-                        // Use the correct PJAX method like REDAXO core does
-                        $.pjax({
-                            url: getCleanUrlForReload(),
-                            container: '#rex-js-page-main-content',
-                            fragment: '#rex-js-page-main-content',
-                            push: false // Important: don't push to history
-                        });
-                    }, 800);
-                } else {
-                    showToast(response.message || 'Fehler beim Einfügen der Elemente', 'error');
-                }
-            },
-            error: function() {
-                removeToast(loadingToastId);
-                showToast('Fehler beim Einfügen der Elemente', 'error');
-            }
-        });
-    }
-
     function loadMultiClipboardFromServer() {
-        // Load current clipboard status from server
-        var data = {
-            'function': 'get_clipboard_status',
-            'rex-api-call': 'bloecks'
-        };
-        
-        $.ajax({
-            url: 'index.php',
-            type: 'POST',
-            dataType: 'json',
-            data: data,
-            success: function(response) {
-                if (response.success) {
-                    // Always sync multi-clipboard, regardless of setting
-                    if (response.multi_clipboard_items && response.multi_clipboard_items.length > 0) {
-                        multiClipboard = response.multi_clipboard_items;
-                    } else {
-                        multiClipboard = [];
-                    }
-                    
-                    // Set multi-clipboard mode based on server setting
-                    if (response.multi_clipboard_enabled) {
-                        setMultiClipboardEnabled(true);
-                    }
-                    
-                    updatePasteButtons();
-                    // Update button states after loading from server
-                    updateAllButtonStates();
-                }
-            },
-            error: function() {
-                // nicht kritisch
+        api('get_clipboard_status').done(function(response) {
+            if (!response.success) {
+                return;
             }
+            multiClipboard = response.multi_clipboard_items || [];
+            if (response.multi_clipboard_enabled) {
+                setMultiClipboardEnabled(true);
+            }
+            updatePasteButtons();
+            updateAllButtonStates();
         });
     }
 

@@ -74,7 +74,7 @@ class Backend
             if ($loadCopyPasteAssets || $loadDragDropAssets) {
                 // JS config for drag & drop ordering
                 rex_view::setJsProperty('bloecks', [
-                    'token' => rex_csrf_token::factory('bloecks')->getValue(),
+                    'token' => rex_csrf_token::factory(Api::class)->getValue(),
                     'perm_order' => $user->hasPerm('bloecks[]') || $user->hasPerm('bloecks[order]'),
                     'enable_copy_paste' => $loadCopyPasteAssets,
                     'enable_drag_drop' => $loadDragDropAssets,
@@ -82,6 +82,7 @@ class Backend
                     'dropzones' => true,
                     'multi_clipboard' => self::isMultiClipboardAvailable(),
                     'paste_position' => $addon->getConfig('paste_position', 'after'),
+                    'i18n' => self::jsTexts(),
                 ]);
 
                 // Load SortableJS for drag & drop only if drag & drop is enabled and user has permissions
@@ -134,7 +135,7 @@ class Backend
 
         // Copy button
         $buttons[] = [
-            'hidden_label' => 'Copy Slice',
+            'hidden_label' => rex_i18n::msg('bloecks_copy_slice'),
             'url' => '#',
             'icon' => 'copy',
             'attributes' => [
@@ -149,7 +150,7 @@ class Backend
 
         // Cut button
         $buttons[] = [
-            'hidden_label' => 'Cut Slice',
+            'hidden_label' => rex_i18n::msg('bloecks_cut_slice'),
             'url' => '#',
             'icon' => 'cut',
             'attributes' => [
@@ -174,34 +175,25 @@ class Backend
             $multiClipboard = rex_session('bloecks_multi_clipboard', 'array', []);
             $clipboardCount = count($multiClipboard);
 
-            // Build tooltip based on clipboard content
+            $positionText = rex_i18n::msg($isPasteBefore ? 'bloecks_paste_position_before' : 'bloecks_paste_position_after');
+            $buttonClass = ['btn', 'btn-default', 'bloecks-paste'];
             if ($clipboardCount > 1) {
-                // Multiple items
-                $tooltipText = sprintf('Zwischenablage (%d Elemente) - %s',
-                    $clipboardCount,
-                    $isPasteBefore ? 'vor dem Slice einfügen' : 'nach dem Slice einfügen',
-                );
-                $buttonClass = ['btn', 'btn-default', 'bloecks-paste', 'has-multiple'];
+                $tooltipText = rex_i18n::msg('bloecks_paste_tooltip_multi', $clipboardCount, $positionText);
+                $buttonClass[] = 'has-multiple';
             } elseif (1 === $clipboardCount && $sourceInfo) {
-                // Single item with detailed info
-                $actionText = 'cut' === $clipboard['action'] ? rex_i18n::msg('bloecks_action_cut') : rex_i18n::msg('bloecks_action_copied');
-                $positionText = $isPasteBefore ? rex_i18n::msg('bloecks_paste_position_before') : rex_i18n::msg('bloecks_paste_position_after');
-                $tooltipText = sprintf(
-                    '%s: "%s" aus "%s" (ID: %d) - %s',
-                    $actionText,
+                $tooltipText = rex_i18n::msg(
+                    'bloecks_paste_tooltip_single',
+                    rex_i18n::msg('cut' === $clipboard['action'] ? 'bloecks_action_cut' : 'bloecks_action_copied'),
                     $sourceInfo['module_name'],
                     $sourceInfo['article_name'],
                     $sourceInfo['article_id'],
                     $positionText,
                 );
-                $buttonClass = ['btn', 'btn-default', 'bloecks-paste'];
             } else {
-                // Fallback
-                $tooltipText = $isPasteBefore ? rex_i18n::msg('bloecks_paste_slice_before') : rex_i18n::msg('bloecks_paste_slice_after');
-                $buttonClass = ['btn', 'btn-default', 'bloecks-paste'];
+                $tooltipText = rex_i18n::msg($isPasteBefore ? 'bloecks_paste_slice_before' : 'bloecks_paste_slice_after');
             }
 
-            $hiddenLabel = $isPasteBefore ? 'Paste before' : 'Paste after';
+            $hiddenLabel = $tooltipText;
 
             $buttons[] = [
                 'hidden_label' => $hiddenLabel,
@@ -295,19 +287,12 @@ class Backend
             $buttonText = rex_i18n::msg('bloecks_action_paste');
         }
 
-        // Tooltip - sollte immer "Fügt ein: ..." sein, nicht "Kopiert: ..."
-        if (!empty($moduleName)) {
-            $tooltipText = sprintf('Fügt ein: "%s"', $moduleName);
-            if ($sourceInfo) {
-                $tooltipText = sprintf(
-                    'Fügt ein: "%s" aus "%s" (ID: %d)',
-                    $sourceInfo['module_name'],
-                    $sourceInfo['article_name'],
-                    $sourceInfo['article_id'],
-                );
-            }
-        } else {
+        if ('' === $moduleName) {
             $tooltipText = rex_i18n::msg('bloecks_paste_from_clipboard');
+        } elseif ($sourceInfo) {
+            $tooltipText = rex_i18n::msg('bloecks_paste_tooltip_insert_from', $sourceInfo['module_name'], $sourceInfo['article_name'], $sourceInfo['article_id']);
+        } else {
+            $tooltipText = rex_i18n::msg('bloecks_paste_tooltip_insert', $moduleName);
         }
 
         $pasteButton = sprintf(
@@ -321,6 +306,45 @@ class Backend
         );
 
         return $pasteButton . $ep->getSubject();
+    }
+
+    /**
+     * Texte für bloecks.js (rex.bloecks.i18n); Platzhalter {0}, {1} … wie in den Sprachdateien.
+     *
+     * @return array<string, string>
+     */
+    private static function jsTexts(): array
+    {
+        $keys = [
+            'order_saved' => 'bloecks_js_order_saved',
+            'order_error' => 'bloecks_js_order_error',
+            'processing' => 'bloecks_js_processing',
+            'unknown_error' => 'bloecks_js_unknown_error',
+            'network_error' => 'bloecks_js_network_error',
+            'slice_id_missing' => 'bloecks_error_slice_id_missing',
+            'missing_parameters' => 'bloecks_error_missing_parameters',
+            'clipboard_empty' => 'bloecks_error_clipboard_empty',
+            'clipboard_one' => 'bloecks_js_clipboard_one',
+            'clipboard_items' => 'bloecks_clipboard_items',
+            'paste_position' => 'bloecks_js_paste_position',
+            'position_after' => 'bloecks_paste_position_after',
+            'position_before' => 'bloecks_paste_position_before',
+            'select_all' => 'bloecks_select_all',
+            'select_none' => 'bloecks_select_none',
+            'clear' => 'bloecks_js_clear',
+            'clear_error' => 'bloecks_js_clear_error',
+            'unknown_module' => 'bloecks_error_unknown_module',
+            'copied_from' => 'bloecks_js_copied_from',
+            'cut_from' => 'bloecks_js_cut_from',
+            'paste' => 'bloecks_action_paste',
+            'paste_selected' => 'bloecks_paste_selected',
+            'paste_all' => 'bloecks_paste_all',
+            'none_selected' => 'bloecks_js_none_selected',
+            'pasting' => 'bloecks_js_pasting',
+            'paste_error' => 'bloecks_js_paste_error',
+        ];
+
+        return array_map(static fn (string $key): string => rex_i18n::rawMsg($key), $keys);
     }
 
     /**
