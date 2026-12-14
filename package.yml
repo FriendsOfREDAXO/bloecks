@@ -1,5 +1,5 @@
 package: bloecks
-version: '5.4.0-beta2'
+version: '5.4.0-beta3'
 author: 'Friends Of REDAXO'
 supportpage: https://github.com/FriendsOfREDAXO/bloecks
 
@@ -17,6 +17,11 @@ page:
             title: 'translate:bloecks_docs'
             subPath: README.md
             icon: rex-icon fa-book
+            itemclass: pull-right
+        changelog:
+            title: 'translate:bloecks_changelog'
+            subPath: CHANGELOG.md
+            icon: rex-icon fa-list
             itemclass: pull-right
 
 requires:
