@@ -236,7 +236,7 @@ class Backend
             } elseif (1 === $clipboardCount && $sourceInfo) {
                 // Single item with detailed info
                 $actionText = 'cut' === $clipboard['action'] ? rex_i18n::msg('bloecks_action_cut') : rex_i18n::msg('bloecks_action_copied');
-                $positionText = $isPasteBefore ? rex_i18n::msg('paste_position_before') : rex_i18n::msg('paste_position_after');
+                $positionText = $isPasteBefore ? rex_i18n::msg('bloecks_paste_position_before') : rex_i18n::msg('bloecks_paste_position_after');
                 $tooltipText = sprintf(
                     '%s: "%s" aus "%s" (ID: %d) - %s',
                     $actionText,
