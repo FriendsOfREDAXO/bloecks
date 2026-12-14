@@ -33,9 +33,15 @@ default_config:
     templates_exclude: ''
     modules_exclude: ''
 
-
 installer_ignore:
     - node_modules
+    - vendor
     - .git
     - .github
+    - .gitignore
     - .DS_Store
+    - .php-cs-fixer.dist.php
+    - composer.json
+    - composer.lock
+    - package.json
+    - package-lock.json

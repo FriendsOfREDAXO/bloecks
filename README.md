@@ -9,6 +9,11 @@ Schlankes REDAXO AddOn für Copy/Cut/Paste und Drag & Drop Sortierung von Slices
 - Kopieren/Einfügen übernimmt alle Spalten eines Slices, auch die, die andere AddOns an `rex_article_slice` ergänzen
 - Einfügen über Ajax und über URL-Parameter nutzt denselben Code (`FriendsOfRedaxo\Bloecks\Clipboard`)
 - Drag & Drop lädt die Seite neu, wenn ein AddOn die Reihenfolge angepasst hat
+- Aufgeräumt (rund 1.150 Zeilen weniger, Verhalten unverändert): tote Extension-Point-Handler und Umgehungen für slice_id=0, nie aufgerufene Methoden, ungenutzter Aktionsweg über `bloecks_action`, ungenutztes CSS und doppelte Sprachschlüssel entfernt
+- Ein Startweg im JavaScript (`rex:ready`) statt sieben, kein MutationObserver mehr; beim Laden eine Abfrage des Zwischenablage-Status statt bis zu fünf
+- Kein Inline-Skript mehr im Backend (CSP): Einstellungen kommen über `rex.bloecks` (`multi_clipboard`, `paste_position`); Toasts ohne Inline-Handler und Inline-Styles
+- Assets ohne `?v=time()` – der Browser cached wieder (Core-Buster nach Dateidatum); keine zusätzliche Datenbankabfrage mehr je Slice
+- Fehlender Sprachschlüssel `bloecks_error_unknown_module` ergänzt; Entwicklungsdateien nicht mehr im Installer-Paket
 - Ablageflächen für Drag & Drop: Listen mit `data-bloecks-dropzone` werden mit der Hauptliste verbunden (z. B. Spalten), `BLOECKS_UPDATE_ORDER` erhält dazu den Parameter `dropzones`
 
 ### 5.3.2

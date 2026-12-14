@@ -92,10 +92,6 @@
     background: #f8f9fa;
 }
 
-.bloecks-clipboard-item.selected {
-    background: #e3f2fd;
-}
-
 .bloecks-clipboard-item input[type="checkbox"] {
     margin-right: 10px;
 }
@@ -112,10 +108,6 @@
 .bloecks-clipboard-item-meta {
     font-size: 11px;
     color: #666;
-}
-
-.bloecks-clipboard-item-actions {
-    margin-left: auto;
 }
 
 .bloecks-paste.has-multiple {
@@ -182,9 +174,7 @@
         background: #4a5568;
     }
 
-    .bloecks-clipboard-item.selected {
-        background: #2c5282;
-    }
+    
 
     .bloecks-clipboard-item-meta {
         color: #a0aec0;
@@ -260,11 +250,6 @@ html[data-bs-theme="dark"] .bloecks-clipboard-item:hover {
     background: #4a5568;
 }
 
-body.rex-theme-dark .bloecks-clipboard-item.selected,
-html[data-bs-theme="dark"] .bloecks-clipboard-item.selected {
-    background: #2c5282;
-}
-
 body.rex-theme-dark .bloecks-clipboard-item-meta,
 html[data-bs-theme="dark"] .bloecks-clipboard-item-meta {
     color: #a0aec0;
@@ -281,8 +266,8 @@ html[data-bs-theme="dark"] .bloecks-clipboard-item-meta {
 }
 
 .bloecks-toast {
-    /* Remove hardcoded background, let Bootstrap alert classes handle colors */
-    padding: 15px; /* Bootstrap alert default padding */
+    padding: 15px;
+    margin-bottom: 12px;
     transform: scale(0.8);
     opacity: 0;
     transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
@@ -292,30 +277,11 @@ html[data-bs-theme="dark"] .bloecks-clipboard-item-meta {
     min-width: 350px;
     word-wrap: break-word;
     position: relative;
-    /* Remove border-radius as requested */
-    /* Remove box-shadow that conflicts with backend design */
 }
 
-/* Remove individual color classes as Bootstrap alert classes will handle them */
-.bloecks-toast-success {
-    /* Removed hardcoded background */
-}
-
-.bloecks-toast-warning {
-    /* Removed hardcoded background and color */
-}
-
-.bloecks-toast-error {
-    /* Removed hardcoded background */
-}
-
-.bloecks-toast-info {
-    /* Removed hardcoded background */
-}
-
-/* Show toast */
-.bloecks-toast.show {
-    transform: translateX(0);
+.bloecks-toast.is-visible {
+    transform: scale(1);
+    opacity: 1;
 }
 
 /* Beautiful drag handle styling - positioned next to slice title */
@@ -332,47 +298,14 @@ html[data-bs-theme="dark"] .bloecks-clipboard-item-meta {
 }
 
 /* Ensure drag handle is visible in headers */
-.bloecks-dragdrop .panel-heading .bloecks-drag-handle,
-.rex-slice-draggable .panel-heading .bloecks-drag-handle {
-    display: inline-block;
-    margin-right: 8px;
-}
 
 /* Alternative drag handle styles for menu items */
-.bloecks-drag-handle-link {
-    background: #6c757d;
-    color: white;
-    padding: 4px 6px;
-    margin-right: 8px;
-    display: inline-block;
-    text-decoration: none;
-    border-radius: 3px;
-    cursor: grab;
-    font-size: 12px;
-}
-
-.bloecks-drag-handle-link:hover {
-    background: #495057;
-    color: white;
-    text-decoration: none;
-}
-
-.bloecks-drag-handle-label {
-    background: #6c757d;
-    color: white;
-    padding: 3px 6px;
-    border-radius: 3px;
-    font-size: 11px;
-    margin-right: 6px;
-}
 
 /* Panel headers are draggable - make this visually clear */
 .bloecks-dragdrop .panel-heading,
 .bloecks-dragdrop .panel-title,
-.bloecks-dragdrop .rex-slice-header,
 .rex-slice-draggable .panel-heading,
-.rex-slice-draggable .panel-title,
-.rex-slice-draggable .rex-slice-header {
+.rex-slice-draggable .panel-title{
     cursor: grab !important;
     position: relative;
     transition: all 0.2s ease;
@@ -410,10 +343,8 @@ html[data-bs-theme="dark"] .bloecks-clipboard-item-meta {
 
 .bloecks-dragdrop .panel-heading:active,
 .bloecks-dragdrop .panel-title:active,
-.bloecks-dragdrop .rex-slice-header:active,
 .rex-slice-draggable .panel-heading:active,
-.rex-slice-draggable .panel-title:active,
-.rex-slice-draggable .rex-slice-header:active {
+.rex-slice-draggable .panel-title:active{
     cursor: grabbing !important;
     background-color: rgba(108, 117, 125, 0.2);
 }
@@ -867,101 +798,10 @@ body.bloecks-drag-active .bloecks-clipboard-dropdown {
 }
 
 /* Smooth placeholder for better visual feedback */
-.bloecks-sortable-placeholder {
-    background: linear-gradient(45deg, 
-        rgba(108, 117, 125, 0.1) 25%, 
-        transparent 25%, 
-        transparent 50%, 
-        rgba(108, 117, 125, 0.1) 50%, 
-        rgba(108, 117, 125, 0.1) 75%, 
-        transparent 75%, 
-        transparent);
-    background-size: 16px 16px;
-    border: 2px dashed #6c757d;
-    border-radius: 4px;
-    min-height: 60px;
-    margin: 8px 0;
-    animation: placeholderPulse 2s ease-in-out infinite;
-    position: relative;
-}
-
-.bloecks-sortable-placeholder::before {
-    content: "Drop hier";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    color: #6c757d;
-    font-size: 14px;
-    font-weight: 500;
-    opacity: 0.7;
-    pointer-events: none;
-}
-
-@keyframes placeholderPulse {
-    0%, 100% { opacity: 0.5; }
-    50% { opacity: 0.8; }
-}
 
 /* Dark mode placeholder */
-body.rex-theme-dark .bloecks-sortable-placeholder,
-html[data-bs-theme="dark"] .bloecks-sortable-placeholder {
-    background: linear-gradient(45deg, 
-        rgba(134, 142, 150, 0.15) 25%, 
-        transparent 25%, 
-        transparent 50%, 
-        rgba(134, 142, 150, 0.15) 50%, 
-        rgba(134, 142, 150, 0.15) 75%, 
-        transparent 75%, 
-        transparent);
-    border-color: #868e96;
-}
-
-body.rex-theme-dark .bloecks-sortable-placeholder::before,
-html[data-bs-theme="dark"] .bloecks-sortable-placeholder::before {
-    color: #adb5bd;
-}
-
-@media (prefers-color-scheme: dark) {
-    body.rex-has-theme:not(.rex-theme-light) .bloecks-sortable-placeholder {
-        background: linear-gradient(45deg, 
-            rgba(134, 142, 150, 0.15) 25%, 
-            transparent 25%, 
-            transparent 50%, 
-            rgba(134, 142, 150, 0.15) 50%, 
-            rgba(134, 142, 150, 0.15) 75%, 
-            transparent 75%, 
-            transparent);
-        border-color: #868e96;
-    }
-    
-    body.rex-has-theme:not(.rex-theme-light) .bloecks-sortable-placeholder::before {
-        color: #adb5bd;
-    }
-}
 
 /* Success/Error Feedback */
-.bloecks-feedback {
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    padding: 12px 20px;
-    border-radius: 4px;
-    color: white;
-    font-weight: bold;
-    font-size: 14px;
-    z-index: 10000;
-    transition: all 0.3s ease;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-}
-
-.bloecks-feedback-success {
-    background-color: #28a745;
-}
-
-.bloecks-feedback-error {
-    background-color: #dc3545;
-}
 
 /* FontAwesome 6 Icon Fix - ensure icons are visible (Regular variants) */
 .rex-icon-copy::before,

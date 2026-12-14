@@ -370,7 +370,7 @@ class Api extends rex_api_function
                 $clipboard = $itemInfo['item'];
 
                 // Use same paste logic as single paste
-                $result = $this->pasteSingleItem($clipboard, $targetSlice, $articleId, $clang, $ctype, $pastePosition);
+                $result = Clipboard::insert($clipboard, (int) $targetSlice, (int) $articleId, (int) $clang, (int) $ctype, $pastePosition);
 
                 if ($result['success']) {
                     ++$insertedCount;
@@ -403,13 +403,6 @@ class Api extends rex_api_function
             echo json_encode(['success' => false, 'message' => sprintf(rex_i18n::msg('bloecks_error_insert_failed'), $e->getMessage())]);
         }
     }
-
-    private function pasteSingleItem($clipboard, $targetSlice, $articleId, $clang, $ctype, $pastePosition = null)
-    {
-        return Clipboard::insert($clipboard, (int) $targetSlice, (int) $articleId, (int) $clang, (int) $ctype, $pastePosition);
-    }
-
-
 
     private function handleGetClipboardStatus()
     {

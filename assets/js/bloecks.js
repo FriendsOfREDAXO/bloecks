@@ -9,114 +9,49 @@ var BLOECKS = (function($) {
     
     var sortableInstances = [];
     
-    // Toast notification system
+    // Toasts (Aussehen in bloecks.css, Farben über die Bootstrap-Klassen alert-*)
     var toastContainer = null;
     var toastCounter = 0;
-    var processedMessages = new Set(); // Track processed messages to prevent duplicates
-    
+
     function createToastContainer() {
-        if (toastContainer) {
-            return toastContainer;
+        if (!toastContainer) {
+            toastContainer = document.createElement('div');
+            toastContainer.className = 'bloecks-toast-container';
+            document.body.appendChild(toastContainer);
         }
-        
-        toastContainer = document.createElement('div');
-        toastContainer.className = 'bloecks-toast-container';
-        toastContainer.style.cssText = `
-            position: fixed;
-            top: 70px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 10000;
-            pointer-events: none;
-        `;
-        document.body.appendChild(toastContainer);
         return toastContainer;
     }
-    
-    function showToast(message, type, duration) {
+
+    // toastId optional (z. B. um einen Lade-Toast später gezielt zu entfernen)
+    function showToast(message, type, duration, toastId) {
         type = type || 'success';
-        // Shorter default durations, longer for warnings/errors
-        if (!duration) {
-            duration = (type === 'warning' || type === 'error') ? 4000 : 2500;
-        }
-        
-        var toastId = 'bloecks-toast-' + (++toastCounter);
-        return showToastWithId(message, type, duration, toastId);
-    }
-    
-    function showToastWithId(message, type, duration, toastId) {
-        type = type || 'success';
-        duration = duration || 4000;
-        
+        duration = duration || ((type === 'warning' || type === 'error') ? 4000 : 2500);
+        toastId = toastId || 'bloecks-toast-' + (++toastCounter);
+
         var container = createToastContainer();
         var toast = document.createElement('div');
-        
         toast.id = toastId;
-        // Use Bootstrap alert classes for styling
-        var alertClass = type === 'error' ? 'alert-danger' : 'alert-' + type;
-        toast.className = 'bloecks-toast ' + alertClass;
-        toast.style.cssText = `
-            transform: scale(0.8);
-            opacity: 0;
-            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            pointer-events: auto;
-            cursor: pointer;
-            max-width: 500px;
-            min-width: 350px;
-            word-wrap: break-word;
-            position: relative;
-            margin-bottom: 12px;
-        `;
-        
-        toast.innerHTML = `
-            <button type="button" class="close" onclick="BLOECKS.closeToast('${toastId}')" aria-label="Close">
-                <span aria-hidden="true">&times;</span>
-            </button>
-            ${message}
-        `;
-        
-        // Insert at the beginning instead of appending to prevent jumping
-        if (container.firstChild) {
-            container.insertBefore(toast, container.firstChild);
-        } else {
-            container.appendChild(toast);
-        }
-        
-        // Trigger animation
-        setTimeout(function() {
-            toast.style.transform = 'scale(1)';
-            toast.style.opacity = '1';
-        }, 10);
-        
-        // Auto remove
-        setTimeout(function() {
-            removeToast(toastId);
-        }, duration);
-        
-        // Click to close
-        toast.addEventListener('click', function() {
-            removeToast(toastId);
-        });
-        
-        // Store type in dataset for scroll listener
+        toast.className = 'bloecks-toast ' + (type === 'error' ? 'alert-danger' : 'alert-' + type);
         toast.setAttribute('data-toast-type', type);
-        
-        return toastId; // Return the ID so it can be removed later
+        toast.innerHTML = '<button type="button" class="close" aria-label="Close"><span aria-hidden="true">&times;</span></button>' + message;
+        container.insertBefore(toast, container.firstChild);
+
+        setTimeout(function() { toast.classList.add('is-visible'); }, 10);
+        setTimeout(function() { removeToast(toastId); }, duration);
+        // Klick irgendwo auf den Toast (auch auf ×) schließt ihn
+        toast.addEventListener('click', function() { removeToast(toastId); });
+
+        return toastId;
     }
-    
+
     function removeToast(toastId) {
         var toast = document.getElementById(toastId);
         if (toast) {
-            toast.style.transform = 'scale(0.8)';
-            toast.style.opacity = '0';
-            setTimeout(function() {
-                if (toast.parentNode) {
-                    toast.parentNode.removeChild(toast);
-                }
-            }, 300);
+            toast.classList.remove('is-visible');
+            setTimeout(function() { toast.remove(); }, 300);
         }
     }
-    
+
     function closeToast(toastId) {
         removeToast(toastId);
     }
@@ -312,14 +247,7 @@ var BLOECKS = (function($) {
                     return;
                 }
 
-                // Show success toast instead of relying on page reload
                 BLOECKS.showToast('Slice-Reihenfolge aktualisiert', 'success', 3000);
-                
-                // Just reinitialize without page reload for better UX
-                setTimeout(function() {
-                    destroy();
-                    initDragDrop();
-                }, 100);
             },
             error: function(xhr, status, error) {
                 console.error('BLOECKS: Failed to update order', error);
@@ -337,79 +265,6 @@ var BLOECKS = (function($) {
             }
         });
         sortableInstances = [];
-        
-        // Remove initialization markers
-        document.querySelectorAll('.bloecks-initialized').forEach(function(el) {
-            el.classList.remove('bloecks-initialized');
-        });
-        
-        // Don't clear processed messages - keep them to prevent duplicates across page reloads
-        // processedMessages.clear();
-    }
-    
-    // Check for BLOECKS messages and show as toasts - now with duplicate prevention
-    function checkForMessages() {
-        // Look for BLOECKS success/warning/error messages in rex-page-main-content
-        var mainContent = document.getElementById('rex-page-main-content');
-        if (!mainContent) {
-            mainContent = document.body;
-        }
-        
-        // Function to process only BLOECKS-owned alerts with duplicate prevention
-        function processAlerts(selector, type, duration) {
-            duration = duration || 4000;
-            // Only select alerts that were explicitly marked as BLOECKS-owned by the PHP backend.
-            // This prevents accidentally converting alerts from other AddOns into toasts.
-            // Each base selector must be qualified individually: concatenating a
-            // comma-containing selector (e.g. '.alert-danger, .alert-error') would leave
-            // the first group unqualified and match every foreign alert on the page.
-            var baseSelectors = (typeof selector === 'string') ? selector.split(',') : selector;
-            var bloecksSelector = baseSelectors.map(function(sel) {
-                sel = sel.trim();
-                return sel + '.bloecks-message, ' + sel + '[data-bloecks-message="1"]';
-            }).join(', ');
-            var alerts = mainContent.querySelectorAll(bloecksSelector);
-            
-            alerts.forEach(function(alert) {
-                // Skip if already processed (marked)
-                if (alert.hasAttribute('data-bloecks-processed')) {
-                    return;
-                }
-                
-                var text = alert.textContent.trim();
-                
-                // Create unique identifier for this message based on content and timestamp window
-                var timestamp = Math.floor(Date.now() / 1000); // 1 second window
-                var messageId = type + ':' + text + ':' + timestamp;
-                
-                // Skip if we've already processed this exact message in the last second
-                if (processedMessages.has(messageId)) {
-                    alert.setAttribute('data-bloecks-processed', 'true');
-                    alert.style.display = 'none';
-                    return;
-                }
-                
-                // Mark as processed
-                processedMessages.add(messageId);
-                alert.setAttribute('data-bloecks-processed', 'true');
-
-                // Show toast
-                showToast(text, type, duration);
-
-                // Hide the original alert
-                alert.style.display = 'none';
-
-                // Clean up old messages from Set after 2 seconds to prevent memory leak
-                setTimeout(function() {
-                    processedMessages.delete(messageId);
-                }, 2000);
-            });
-        }
-        
-        // Process different types of alerts with shorter durations
-        processAlerts('.alert-success', 'success', 2500);
-        processAlerts('.alert-warning', 'warning', 4000);
-        processAlerts('.alert-danger, .alert-error', 'error', 5000);
     }
     
     // Check for scroll target after page reload
@@ -429,16 +284,6 @@ var BLOECKS = (function($) {
                 
                 if (targetSlice) {
                     scrollToSlice(targetSlice);
-                } else {
-                    
-                    var allSlices = document.querySelectorAll('.rex-slice, .bloecks-dragdrop, .panel, form');
-                    
-                    for (var i = 0; i < allSlices.length; i++) {
-                        var slice = allSlices[i];
-                        var sliceIdInput = slice.querySelector('input[name="slice_id"]');
-                        var sliceId = sliceIdInput ? sliceIdInput.value : 'no-id';
-                        // Debug info for slice
-                    }
                 }
             }, delay);
         } else if (scrollPosition) {
@@ -469,12 +314,7 @@ var BLOECKS = (function($) {
         }
         
         // Try other selectors as fallback
-        var selectors = [
-            '#slice' + sliceId,
-            '[data-slice-id="' + sliceId + '"]',
-            '.rex-slice[data-slice-id="' + sliceId + '"]',
-            '.bloecks-dragdrop[data-slice-id="' + sliceId + '"]'
-        ];
+        var selectors = ['#slice' + sliceId, '[data-slice-id="' + sliceId + '"]'];
         
         for (var j = 0; j < selectors.length; j++) {
             var element = document.querySelector(selectors[j]);
@@ -559,7 +399,6 @@ var BLOECKS = (function($) {
                             rexSliceElement.style.transition = '';
                         }, 800);
                     }, 1600);
-                } else {
                 }
                 
             } catch (e) {
@@ -568,120 +407,26 @@ var BLOECKS = (function($) {
         }, 50);
     }
     
-    // Central initialization function to prevent multiple event handler registration
-    var isInitialized = false;
-    var lastMessageCheck = 0;
+    // Ein Startweg: der Core feuert rex:ready beim ersten Laden und nach jedem PJAX-Wechsel. Kurz verzögert, damit
+    // AddOns ihre Listen (Ablageflächen) vorher aufbauen; destroy() im Timeout, falls ein AddOn schon init() gerufen hat.
     var scrollListenerAttached = false;
-    
-    function initializeOnce() {
-        if (isInitialized) {
+    $(document).on('rex:ready', function() {
+        if (!window.location.href.includes('page=content')) {
             return;
         }
-        
-        isInitialized = true;
-        
-        // Initialize drag & drop only once
-        initDragDrop();
-        
-        // Check for messages only if not checked recently (debounce)
-        var now = Date.now();
-        if (now - lastMessageCheck > 500) {
-            lastMessageCheck = now;
-            checkForMessages();
-        }
-        
-        // Initialize copy/paste handlers
-        initCopyPasteHandlers();
-        
-        // Attach scroll listener once
-        if (!scrollListenerAttached) {
-            attachScrollListener();
-            scrollListenerAttached = true;
-        }
-    }
-    
-    // Reinitialize after PJAX - but control the frequency
-    function reinitializeAfterPjax() {
-        if (window.location.href.includes('page=content')) {
-            // Reset initialization flag to allow re-init
-            isInitialized = false;
-            
+        setTimeout(function() {
             destroy();
-            setTimeout(function() {
-                initializeOnce();
-                checkForScrollTarget();
-                // Button states will be updated via loadMultiClipboardFromServer()
-                
-                // Check for messages again after PJAX with debouncing
-                var now = Date.now();
-                if (now - lastMessageCheck > 500) {
-                    lastMessageCheck = now;
-                    setTimeout(checkForMessages, 200);
-                }
-            }, 100);
-        }
-    }
-    
-    // Reinitialize after PJAX requests
-    $(document).on('rex:ready', function() {
-        reinitializeAfterPjax();
-    });
-    
-    // Also listen for pjax:end as backup
-    $(document).on('pjax:end', function() {
-        reinitializeAfterPjax();
-    });
-    
-    // Listen specifically for PJAX events on the main content container
-    $(document).on('pjax:success', '#rex-js-page-main-content', function(event) {
-        if (window.location.href.includes('page=content')) {
-            setTimeout(function() {
-                checkForScrollTarget();
-            }, 250);
-        }
-    });
-    
-    // Listen for PJAX complete event
-    $(document).on('pjax:complete', '#rex-js-page-main-content', function(event) {
-        reinitializeAfterPjax();
-    });
-    
-    // Initial page load events - only run once
-    $(document).ready(function() {
-        if (window.location.href.includes('page=content')) {
-            setTimeout(function() {
-                checkForScrollTarget();
-            }, 100);
-        }
-    });
-    
-    // Also listen for window load event (after all resources loaded)
-    $(window).on('load', function() {
-        if (window.location.href.includes('page=content')) {
-            setTimeout(function() {
-                checkForScrollTarget();
-            }, 200);
-        }
-    });
-    
-    // Native DOM events for better compatibility
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function() {
-            if (window.location.href.includes('page=content')) {
-                setTimeout(function() {
-                    checkForScrollTarget();
-                }, 100);
+            initDragDrop();
+            initCopyPasteHandlers();
+            if (!scrollListenerAttached) {
+                attachScrollListener();
+                scrollListenerAttached = true;
             }
-        });
-    } else {
-        // DOM already loaded
-        if (window.location.href.includes('page=content')) {
-            setTimeout(function() {
-                checkForScrollTarget();
-            }, 50);
-        }
-    }
-    
+            loadMultiClipboardFromServer();
+            checkForScrollTarget();
+        }, 100);
+    });
+
     // Initialize copy/paste handlers for AJAX operations
     function initCopyPasteHandlers() {
         // Handle copy/cut buttons
@@ -720,7 +465,7 @@ var BLOECKS = (function($) {
     function performCopyPasteAction(action, params) {
         // Show loading toast with unique ID
         var loadingToastId = 'bloecks-loading-' + Date.now();
-        var loadingToast = showToastWithId('Wird verarbeitet...', 'info', 30000, loadingToastId);
+        var loadingToast = showToast('Wird verarbeitet...', 'info', 30000, loadingToastId);
         
         var data = {
             'function': action,  // Use 'function' parameter like the existing API
@@ -806,9 +551,9 @@ var BLOECKS = (function($) {
     // Public API
     // Multi-Clipboard functionality
     var multiClipboard = [];
-    var isMultiClipboardEnabled = false;
+    var isMultiClipboardEnabled = !!(window.rex && rex.bloecks && rex.bloecks.multi_clipboard);
     var activeDropdown = null;
-    var currentPastePosition = (typeof BLOECKS_PASTE_POSITION !== 'undefined') ? BLOECKS_PASTE_POSITION : 'after';
+    var currentPastePosition = (window.rex && rex.bloecks && rex.bloecks.paste_position) || 'after';
 
     function setMultiClipboardEnabled(enabled) {
         isMultiClipboardEnabled = enabled;
@@ -833,15 +578,6 @@ var BLOECKS = (function($) {
         updateAllButtonStates();
     }
 
-    function removeFromMultiClipboard(sliceId) {
-        multiClipboard = multiClipboard.filter(function(item) {
-            return item.source_slice_id !== sliceId;
-        });
-        updatePasteButtons();
-        // Update button states after removal
-        updateAllButtonStates();
-    }
-    
     // Update all copy/cut button states based on current clipboard
     function updateAllButtonStates() {
         // Reset all buttons first
@@ -1134,7 +870,7 @@ var BLOECKS = (function($) {
         // Use multi-paste for multiple items or when multi-clipboard is enabled
         // Show loading toast
         var loadingToastId = 'bloecks-multi-paste-' + Date.now();
-        var loadingToast = showToastWithId('Füge ' + indexes.length + ' Elemente ein...', 'info', 30000, loadingToastId);
+        var loadingToast = showToast('Füge ' + indexes.length + ' Elemente ein...', 'info', 30000, loadingToastId);
         
         var data = {
             'function': 'multi_paste',
@@ -1194,22 +930,6 @@ var BLOECKS = (function($) {
         });
     }
 
-    // Re-initialize handlers after PJAX navigation
-    $(document).on('pjax:complete pjax:end', function() {
-        // Re-initialize copy/paste handlers after PJAX navigation
-        setTimeout(function() {
-            initCopyPasteHandlers();
-            
-            // Re-check multi-clipboard config after navigation
-            if (typeof BLOECKS_MULTI_CLIPBOARD !== 'undefined' && BLOECKS_MULTI_CLIPBOARD) {
-                setMultiClipboardEnabled(true);
-                // Update button states after PJAX reload
-                updateAllButtonStates();
-                loadMultiClipboardFromServer();
-            }
-        }, 100);
-    });
-    
     function loadMultiClipboardFromServer() {
         // Load current clipboard status from server
         var data = {
@@ -1242,8 +962,7 @@ var BLOECKS = (function($) {
                 }
             },
             error: function() {
-                // Silently fail - not critical
-                console.log('Could not load clipboard status');
+                // nicht kritisch
             }
         });
     }
@@ -1260,12 +979,10 @@ var BLOECKS = (function($) {
         destroy: destroy,
         showToast: showToast,
         closeToast: closeToast,
-        checkForMessages: checkForMessages,
         checkForScrollTarget: checkForScrollTarget,
         initCopyPasteHandlers: initCopyPasteHandlers,
         setMultiClipboardEnabled: setMultiClipboardEnabled,
         addToMultiClipboard: addToMultiClipboard,
-        removeFromMultiClipboard: removeFromMultiClipboard,
         clearMultiClipboard: clearMultiClipboard,
         loadMultiClipboardFromServer: loadMultiClipboardFromServer,
         updateAllButtonStates: updateAllButtonStates,
@@ -1273,98 +990,3 @@ var BLOECKS = (function($) {
     };
     
 })(jQuery);
-
-// Global initialization - use centralized initialization
-$(document).ready(function() {
-    // Use centralized initialization to prevent duplicates
-    BLOECKS.initializeOnce = BLOECKS.initializeOnce || function() {
-        if (BLOECKS._isInitialized) {
-            return;
-        }
-        BLOECKS._isInitialized = true;
-        
-        // Always initialize copy/paste handlers
-        BLOECKS.initCopyPasteHandlers();
-        
-        // Initialize multi-clipboard if enabled
-        if (typeof BLOECKS_MULTI_CLIPBOARD !== 'undefined' && BLOECKS_MULTI_CLIPBOARD) {
-            BLOECKS.setMultiClipboardEnabled(true);
-        }
-        
-        // Load clipboard status from server (which will call updateAllButtonStates)
-        BLOECKS.loadMultiClipboardFromServer();
-    };
-    
-    BLOECKS.initializeOnce();
-});
-
-// Re-initialize after PJAX navigation - but prevent multiple initializations
-$(document).on('pjax:complete pjax:end rex:ready', function() {
-    setTimeout(function() {
-        // Reset initialization flag to allow re-init after PJAX
-        BLOECKS._isInitialized = false;
-        
-        // Always reinitialize handlers
-        BLOECKS.initCopyPasteHandlers();
-        
-        // Always load clipboard status from server after navigation
-        if (typeof BLOECKS_MULTI_CLIPBOARD !== 'undefined' && BLOECKS_MULTI_CLIPBOARD) {
-            BLOECKS.setMultiClipboardEnabled(true);
-        }
-        
-        // Load current clipboard status to sync frontend with backend
-        // This will also call updateAllButtonStates() in its success callback
-        BLOECKS.loadMultiClipboardFromServer();
-        
-        // Check for scroll target after PJAX navigation (important for paste operations)
-        BLOECKS.checkForScrollTarget();
-    }, 100);
-});
-
-// Fallback: Watch for new bloecks buttons being added to DOM - but prevent duplicate handlers
-if (typeof MutationObserver !== 'undefined') {
-    var bloecksObserver = new MutationObserver(function(mutations) {
-        var shouldReinit = false;
-        mutations.forEach(function(mutation) {
-            if (mutation.type === 'childList') {
-                $(mutation.addedNodes).each(function() {
-                    if ($(this).find('.bloecks-copy, .bloecks-cut, .bloecks-paste').length > 0) {
-                        shouldReinit = true;
-                        return false;
-                    }
-                });
-            }
-        });
-        
-        if (shouldReinit) {
-            setTimeout(function() {
-                BLOECKS.initCopyPasteHandlers();
-                // Update button states when new buttons are added
-                if (typeof BLOECKS.updateAllButtonStates === 'function') {
-                    BLOECKS.updateAllButtonStates();
-                }
-            }, 50);
-        }
-    });
-    
-    // Start observing only when document.body is available
-    function startObserving() {
-        if (document.body && !BLOECKS._observerStarted) {
-            BLOECKS._observerStarted = true;
-            bloecksObserver.observe(document.body, {
-                childList: true,
-                subtree: true
-            });
-        } else if (!document.body) {
-            // Wait for body to be available
-            setTimeout(startObserving, 50);
-        }
-    }
-    
-    // Initialize observer
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', startObserving);
-    } else {
-        startObserving();
-    }
-}

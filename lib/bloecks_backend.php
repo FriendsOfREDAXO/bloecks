@@ -5,16 +5,13 @@ namespace FriendsOfRedaxo\Bloecks;
 use rex;
 use rex_addon;
 use rex_article;
-use rex_article_cache;
 use rex_article_revision;
 use rex_be_controller;
 use rex_csrf_token;
 use rex_extension;
 use rex_extension_point;
-use rex_functional_exception;
 use rex_i18n;
 use rex_sql;
-use rex_sql_exception;
 use rex_view;
 
 use function count;
@@ -30,12 +27,7 @@ use function sprintf;
 class Backend
 {
     /**
-     * In                    rex_article_cache::delete($articleId, $clang);.
-     *
-     * // Create success message with hidden new slice ID embedded in the message
-     * $successMessage = rex_i18n::msg('bloecks_slice_inserted') .
-     * '<span style="display: none;" data-bloecks-new-slice-id="' . $newSliceId . '"></span>';
-     * $msg = rex_view::success($successMessage);ze the backend functionality.
+     * Registriert die Extension Points und lädt die Assets – je nach Einstellung und Rechten.
      */
     public static function init(): void
     {
@@ -57,15 +49,12 @@ class Backend
             // Add paste button to module select menu when no slices exist
             rex_extension::register('STRUCTURE_CONTENT_MODULE_SELECT', self::addPasteToModuleSelect(...));
 
-            // Process copy/cut/paste actions
-            rex_extension::register('STRUCTURE_CONTENT_BEFORE_SLICES', self::process(...));
         }
 
         // Register drag & drop extension points if enabled AND user has permissions
         if ($dragDropEnabled
             && ($user->hasPerm('bloecks[]') || $user->hasPerm('bloecks[order]'))) {
             rex_extension::register('SLICE_SHOW', Wrapper::addDragDropWrapper(...), rex_extension::EARLY);
-            rex_extension::register('SLICE_MENU', Wrapper::addDragHandle(...));
         } else {
             // If drag & drop is disabled but compact mode is enabled, use compact mode only
             $compactModeEnabled = (bool) $addon->getConfig('enable_compact_mode', false);
@@ -91,6 +80,8 @@ class Backend
                     'enable_drag_drop' => $loadDragDropAssets,
                     // Listen mit data-bloecks-dropzone werden mit der Hauptliste verbunden (siehe Clipboard-Doku)
                     'dropzones' => true,
+                    'multi_clipboard' => self::isMultiClipboardAvailable(),
+                    'paste_position' => $addon->getConfig('paste_position', 'after'),
                 ]);
 
                 // Load SortableJS for drag & drop only if drag & drop is enabled and user has permissions
@@ -98,8 +89,9 @@ class Backend
                     rex_view::addJsFile($addon->getAssetsUrl('js/sortable.min.js'));
                 }
 
-                rex_view::addJsFile($addon->getAssetsUrl('js/bloecks.js') . '?v=' . time());
-                rex_view::addCssFile($addon->getAssetsUrl('css/bloecks.css') . '?v=' . time());
+                // ohne eigenen Query-String: der Core hängt ?buster=<filemtime> an
+                rex_view::addJsFile($addon->getAssetsUrl('js/bloecks.js'));
+                rex_view::addCssFile($addon->getAssetsUrl('css/bloecks.css'));
             }
         }
     }
@@ -109,39 +101,20 @@ class Backend
      */
     public static function addButtons(rex_extension_point $ep): array
     {
+        // Aktiv und Rechte prüft init() beim Registrieren
         $addon = rex_addon::get('bloecks');
-        $user = rex::getUser();
-
-        if (!$addon->getConfig('enable_copy_paste', false)) {
-            return $ep->getSubject();
-        }
-
-        if (!$user || (!$user->hasPerm('bloecks[]') && !$user->hasPerm('bloecks[copy]'))) {
-            return $ep->getSubject();
-        }
         if (!$ep->getParam('perm')) {
             return $ep->getSubject();
         } // No module permissions
 
-        $sliceId = $ep->getParam('slice_id');
+        $sliceId = (int) $ep->getParam('slice_id');
         $articleId = $ep->getParam('article_id');
         $clang = $ep->getParam('clang');
         $ctype = $ep->getParam('ctype');
         $moduleId = $ep->getParam('module_id');
 
-        // Debug: Log slice parameters to identify issues
-        if (!$sliceId || $sliceId <= 0) {
-            error_log('BLOECKS WARNING: Invalid slice_id in addButtons: ' . var_export($sliceId, true) .
-                      ' Article: ' . $articleId . ' Clang: ' . $clang . ' Module: ' . $moduleId);
-            return $ep->getSubject(); // Don't add buttons for invalid slice IDs
-        }
-
-        // Additional validation - ensure slice exists in database
-        $sql = rex_sql::factory();
-        $sql->setQuery('SELECT id FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$sliceId]);
-        if (0 === $sql->getRows()) {
-            error_log('BLOECKS WARNING: Slice with ID ' . $sliceId . ' not found in database');
-            return $ep->getSubject(); // Don't add buttons for non-existent slices
+        if ($sliceId <= 0) {
+            return $ep->getSubject();
         }
 
         // Check for template/module exclusions
@@ -154,34 +127,8 @@ class Backend
             return $ep->getSubject();
         }
 
-        // Get revision from Version plugin if available
-        $revision = 0; // Default revision (LIVE)
-        if (class_exists('rex_article_revision')) {
-            $revision = rex_article_revision::getSessionArticleRevision($articleId);
-        }
-
-        // Get category_id for proper URL construction
-        $categoryId = 0;
-        if ($articleId) {
-            $article = rex_article::get($articleId, $clang);
-            if ($article) {
-                $categoryId = $article->getCategoryId();
-            }
-        }
-
         $clipboard = rex_session('bloecks_clipboard', 'array', null);
         $isSource = $clipboard && (int) $clipboard['source_slice_id'] === (int) $sliceId;
-
-        $baseParams = [
-            'page' => 'content/edit',
-            'article_id' => $articleId,
-            'category_id' => $categoryId,
-            'clang' => $clang,
-            'ctype' => $ctype,
-            'slice_id' => $sliceId,
-            'module_id' => $moduleId,
-            'revision' => $revision,
-        ];
 
         $buttons = [];
 
@@ -281,15 +228,6 @@ class Backend
     public static function addPasteToModuleSelect(rex_extension_point $ep): string
     {
         $addon = rex_addon::get('bloecks');
-        $user = rex::getUser();
-
-        if (!$addon->getConfig('enable_copy_paste', false)) {
-            return $ep->getSubject();
-        }
-
-        if (!$user || (!$user->hasPerm('bloecks[]') && !$user->hasPerm('bloecks[copy]'))) {
-            return $ep->getSubject();
-        }
 
         // Only show paste button if there's something in clipboard
         $clipboard = rex_session('bloecks_clipboard', 'array', null);
@@ -334,24 +272,6 @@ class Backend
             return $ep->getSubject();
         }
 
-        // Get category_id for proper URL construction
-        $categoryId = 0;
-        if ($articleId) {
-            $article = rex_article::get($articleId, $clang);
-            if ($article) {
-                $categoryId = $article->getCategoryId();
-            }
-        }
-
-        $baseParams = [
-            'page' => 'content/edit',
-            'article_id' => $articleId,
-            'category_id' => $categoryId,
-            'clang' => $clang,
-            'ctype' => $ctype,
-            'revision' => $revision,
-        ];
-
         // Add paste button before module selection
         $sourceInfo = $clipboard['source_info'] ?? null;
 
@@ -362,23 +282,10 @@ class Backend
         $moduleName = '';
 
         if ($sourceInfo && !empty($sourceInfo['module_name'])) {
-            // Verwende module_name aus source_info wenn verfügbar
             $moduleName = $sourceInfo['module_name'];
-            $tooltipText = sprintf(
-                'Fügt ein: "%s" aus "%s" (ID: %d)',
-                $sourceInfo['module_name'],
-                $sourceInfo['article_name'],
-                $sourceInfo['article_id'],
-            );
-        } else {
-            // Fallback: Hole Modulnamen aus clipboard data
-            $moduleId = $clipboard['data']['module_id'] ?? null;
-            if ($moduleId) {
-                $moduleSql = rex_sql::factory();
-                $moduleRow = $moduleSql->getArray('SELECT name FROM ' . rex::getTablePrefix() . 'module WHERE id=?', [$moduleId]);
-                $moduleName = $moduleRow ? $moduleRow[0]['name'] : rex_i18n::msg('bloecks_error_unknown_module');
-            }
-            $tooltipText = rex_i18n::msg('bloecks_paste_from_clipboard');
+        } elseif ($moduleId = $clipboard['data']['module_id'] ?? null) {
+            $moduleRow = rex_sql::factory()->getArray('SELECT name FROM ' . rex::getTablePrefix() . 'module WHERE id=?', [$moduleId]);
+            $moduleName = $moduleRow ? $moduleRow[0]['name'] : rex_i18n::msg('bloecks_error_unknown_module');
         }
 
         // Button-Text mit REDAXO-Sprachsystem (Parameter wird automatisch in {0} eingesetzt)
@@ -414,150 +321,6 @@ class Backend
         );
 
         return $pasteButton . $ep->getSubject();
-    }
-
-    /**
-     * Process copy/cut/paste actions.
-     */
-    public static function process(rex_extension_point $ep): void
-    {
-        $action = rex_request('bloecks_action', 'string');
-        if (!$action) {
-            return;
-        }
-
-        $user = rex::getUser();
-        if (!$user || (!$user->hasPerm('bloecks[]') && !$user->hasPerm('bloecks[copy]'))) {
-            return;
-        }
-
-        $msg = '';
-
-        switch ($action) {
-            case 'copy':
-            case 'cut':
-                $sliceId = rex_request('slice_id', 'int');
-                if (!$sliceId) {
-                    break;
-                }
-
-                $sql = rex_sql::factory();
-                $row = $sql->getArray('SELECT * FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$sliceId]);
-
-                if (!$row) {
-                    $msg = rex_view::warning(rex_i18n::msg('bloecks_error_slice_not_found'));
-                    break;
-                }
-
-                $row = $row[0];
-
-                if (!$user->getComplexPerm('modules')->hasPerm($row['module_id'])) {
-                    $msg = rex_view::warning(rex_i18n::msg('bloecks_error_no_module_permission'));
-                    break;
-                }
-
-                // Check if user has content edit permissions for this slice
-                if (!self::hasContentEditPermission($row['article_id'], $row['clang_id'], $row['module_id'])) {
-                    $msg = rex_view::warning(rex_i18n::msg('bloecks_error_no_content_permission'));
-                    break;
-                }
-
-                try {
-                    $group = Clipboard::collect($row, $action);
-                } catch (rex_functional_exception $e) {
-                    $msg = rex_view::warning($e->getMessage());
-                    break;
-                }
-                $data = Clipboard::sliceData($row);
-
-                // Get source slice info for tooltips
-                $sourceArticle = rex_article::get($row['article_id'], $row['clang_id']);
-
-                // Get module name
-                $moduleSql = rex_sql::factory();
-                $moduleRow = $moduleSql->getArray('SELECT name FROM ' . rex::getTablePrefix() . 'module WHERE id=?', [$row['module_id']]);
-                $moduleName = $moduleRow ? $moduleRow[0]['name'] : rex_i18n::msg('bloecks_error_unknown_module');
-
-                rex_set_session('bloecks_clipboard', [
-                    'data' => $data,
-                    'slices' => $group['slices'],
-                    'source_slice_id' => $sliceId,
-                    'source_slice_ids' => $group['source_slice_ids'],
-                    'source_revision' => $row['revision'] ?? 0, // Store source revision
-                    'action' => $action,
-                    'timestamp' => time(),
-                    'source_info' => [
-                        'article_name' => $sourceArticle ? $sourceArticle->getName() : rex_i18n::msg('bloecks_error_unknown_article'),
-                        'module_name' => $moduleName,
-                        'article_id' => $row['article_id'],
-                        'clang_id' => $row['clang_id'],
-                    ],
-                ]);
-
-                $successMsg = 'cut' === $action ? rex_i18n::msg('bloecks_slice_cut') : rex_i18n::msg('bloecks_slice_copied');
-                $msg = rex_view::success($successMsg);
-                break;
-
-            case 'paste':
-                $clipboard = rex_session('bloecks_clipboard', 'array', null);
-                if (!$clipboard || !isset($clipboard['data'])) {
-                    $msg = rex_view::warning(rex_i18n::msg('bloecks_error_clipboard_empty'));
-                    break;
-                }
-
-                $targetSlice = rex_request('bloecks_target', 'int');
-                $articleId = rex_request('article_id', 'int');
-                $clang = rex_request('clang', 'int');
-                $ctype = rex_request('ctype', 'int', 1);
-
-                if (!$articleId || !$clang) {
-                    $msg = rex_view::warning(rex_i18n::msg('bloecks_error_missing_parameters'));
-                    break;
-                }
-
-                try {
-                    $result = Clipboard::insert($clipboard, (int) $targetSlice, (int) $articleId, (int) $clang, (int) $ctype, 'after');
-                    if (!$result['success']) {
-                        $msg = rex_view::warning($result['message']);
-                        break;
-                    }
-                    if ('cut' === $clipboard['action']) {
-                        rex_unset_session('bloecks_clipboard');
-                    }
-
-                    rex_article_cache::delete($articleId, $clang);
-
-                    $msg = rex_view::success(rex_i18n::msg('bloecks_slice_inserted'));
-                } catch (rex_sql_exception $e) {
-                    $msg = rex_view::warning(sprintf(rex_i18n::msg('bloecks_error_insert_failed'), $e->getMessage()));
-                }
-                break;
-        }
-
-        if ($msg) {
-            $subject = $ep->getSubject();
-            $ep->setSubject(self::markBackendMessage($msg) . $subject);
-        }
-    }
-
-    /**
-     * Mark backend alert HTML as BLOECKS-owned so that the JS toast handler
-     * only converts BLOECKS messages and never touches alerts from other AddOns.
-     */
-    private static function markBackendMessage(string $message_html): string
-    {
-        $pattern = '/class="([^"]*\balert\b[^"]*)"/i';
-        $replacement = static function (array $matches): string {
-            $classes = $matches[1];
-
-            if (str_contains($classes, 'bloecks-message')) {
-                return 'class="' . $classes . '"';
-            }
-
-            return 'class="' . $classes . ' bloecks-message" data-bloecks-message="1"';
-        };
-
-        return (string) preg_replace_callback($pattern, $replacement, $message_html, 1);
     }
 
     /**
@@ -662,70 +425,33 @@ class Backend
     }
 
     /**
-     * Selects a value of a slice from the database.
-     * Helper function similar to the old bloecks version.
-     *
-     * @param int $sliceId ID of the slice
-     * @param string $key name of the value
-     * @param mixed $default if the value is not contained in the database or set to NULL return this value (default is NULL)
-     *
-     * @return mixed The slice's value
-     */
-    protected static function getValueOfSlice($sliceId, $key, $default = null)
-    {
-        $sliceId = (int) $sliceId;
-        $value = $default;
-
-        if ($sliceId > 0) {
-            $sql = rex_sql::factory();
-            $sql->setQuery('SELECT ' . $key . ' FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$sliceId]);
-            if ($sql->getRows() > 0 && $sql->hasValue($key)) {
-                $value = $sql->getValue($key);
-            }
-        }
-
-        return $value;
-    }
-
-    /**
      * Clean up clipboard and multi-clipboard by removing items with invalid slice IDs.
      */
     public static function cleanupClipboard(): void
     {
-        // Clean up multi-clipboard: remove items with invalid slice IDs
         $multiClipboard = rex_session('bloecks_multi_clipboard', 'array', []);
-        $cleanedMultiClipboard = [];
-
-        foreach ($multiClipboard as $item) {
-            $sliceId = (int) ($item['source_slice_id'] ?? 0);
-            if ($sliceId > 0) {
-                // Check if slice still exists
-                $checkSql = rex_sql::factory();
-                $checkSql->setQuery('SELECT id FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$sliceId]);
-                if ($checkSql->getRows() > 0) {
-                    $cleanedMultiClipboard[] = $item;
-                }
-            }
-        }
-
-        // Update session if items were removed
-        if (count($cleanedMultiClipboard) !== count($multiClipboard)) {
-            rex_set_session('bloecks_multi_clipboard', $cleanedMultiClipboard);
-        }
-
-        // Clean up single clipboard as well
         $clipboard = rex_session('bloecks_clipboard', 'array', null);
-        if ($clipboard && isset($clipboard['source_slice_id'])) {
-            $sliceId = (int) $clipboard['source_slice_id'];
-            if ($sliceId <= 0) {
-                rex_unset_session('bloecks_clipboard');
-            } else {
-                $checkSql = rex_sql::factory();
-                $checkSql->setQuery('SELECT id FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$sliceId]);
-                if (0 === $checkSql->getRows()) {
-                    rex_unset_session('bloecks_clipboard');
-                }
-            }
+        $ids = array_filter(array_map(static fn ($item) => (int) ($item['source_slice_id'] ?? 0), $multiClipboard));
+        if ($clipboard) {
+            $ids[] = (int) ($clipboard['source_slice_id'] ?? 0);
+        }
+        $ids = array_values(array_unique(array_filter($ids)));
+        if (!$multiClipboard && !$clipboard) {
+            return;
+        }
+
+        $existing = [];
+        if ($ids) {
+            $rows = rex_sql::factory()->getArray('SELECT id FROM ' . rex::getTablePrefix() . 'article_slice WHERE id IN (' . implode(',', $ids) . ')');
+            $existing = array_map('intval', array_column($rows, 'id'));
+        }
+
+        $cleaned = array_values(array_filter($multiClipboard, static fn ($item) => in_array((int) ($item['source_slice_id'] ?? 0), $existing, true)));
+        if (count($cleaned) !== count($multiClipboard)) {
+            rex_set_session('bloecks_multi_clipboard', $cleaned);
+        }
+        if ($clipboard && !in_array((int) ($clipboard['source_slice_id'] ?? 0), $existing, true)) {
+            rex_unset_session('bloecks_clipboard');
         }
     }
 
@@ -771,16 +497,4 @@ class Backend
         return self::hasMultiClipboardPermission();
     }
 
-    /**
-     * Output JavaScript configuration variables.
-     */
-    public static function outputJavaScriptConfig()
-    {
-        $addon = rex_addon::get('bloecks');
-        $multiClipboardEnabled = $addon->getConfig('enable_multi_clipboard', false);
-
-        echo '<script type="text/javascript">';
-        echo 'var BLOECKS_MULTI_CLIPBOARD = ' . ($multiClipboardEnabled ? 'true' : 'false') . ';';
-        echo '</script>';
-    }
 }

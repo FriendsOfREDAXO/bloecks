@@ -1,12 +1,8 @@
 bloecks_navigation = blÖcks
-bloecks_overview = Overview
 bloecks_settings = Settings
 bloecks_docs = Docs
 
 # Permissions
-perm_general_bloecks[] = bloecks[]
-perm_general_bloecks[copy] = Copy/Cut slices
-perm_general_bloecks[order] = Change slice order  
 perm_general_bloecks[multi] = Use Multi-Clipboard
 
 bloecks_enable_copy_paste = Enable Copy & Paste
@@ -19,13 +15,6 @@ bloecks_templates_exclude = Exclude template IDs
 bloecks_modules_exclude = Exclude module IDs
 bloecks_csv_notice = Comma separated list of IDs
 bloecks_no_permission = No permission
-bloecks_feat_copy = Copy, cut and paste slices
-bloecks_feat_order = Reorder slices via drag & drop
-bloecks_intro = Lightweight tool for copy/paste, cut and drag & drop of slices.
-bloecks_enabled = Enabled
-bloecks_disabled = Disabled
-bloecks_drag_move = Move slice
-bloecks_drag_handle = Move
 
 # Permissions
 perm_general_bloecks[] = Full access to all blÖcks features
@@ -40,13 +29,11 @@ bloecks_paste_slice_before = Paste slice (above)
 bloecks_paste_from_clipboard = Paste slice from clipboard
 bloecks_paste_module = Paste: {0}
 bloecks_action_copied = Copied
-bloecks_action_cut = Cut
 bloecks_action_paste = Paste
 
 # Success messages
 bloecks_slice_copied = Slice copied
 bloecks_slice_cut = Slice cut
-bloecks_slice_inserted = Slice inserted
 
 # Error messages
 bloecks_error_no_permission = No permission for BLOECKS operations
@@ -59,6 +46,7 @@ bloecks_error_missing_parameters = Missing parameters
 bloecks_error_insert_failed = Error inserting: {0}
 bloecks_unknown_module = Unknown module
 bloecks_error_unknown_article = Unknown article
+bloecks_error_unknown_module = Unknown module
 
 # Action texts
 bloecks_action_cut = cut
