@@ -77,7 +77,7 @@ class Wrapper
         // nur ohne Drag & Drop registriert (siehe Backend::init) – dann gibt es keinen bloecks-dragdrop-Wrapper
         if (str_contains($subject, 'rex-slice')) {
             return sprintf(
-                '<div class="rex-slice-draggable is--compact" data-slice-id="%d" data-article-id="%d" data-clang-id="%d">%s</div>',
+                '<div class="bloecks-compact is--compact" data-slice-id="%d" data-article-id="%d" data-clang-id="%d">%s</div>',
                 $slice_id,
                 $article_id,
                 $clang_id,

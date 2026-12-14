@@ -44,7 +44,6 @@ bloecks_error_no_content_permission = No permission to edit this content
 bloecks_error_clipboard_empty = Clipboard is empty
 bloecks_error_missing_parameters = Missing parameters
 bloecks_error_insert_failed = Error inserting: {0}
-bloecks_unknown_module = Unknown module
 bloecks_error_unknown_article = Unknown article
 bloecks_error_unknown_module = Unknown module
 
@@ -61,8 +60,6 @@ bloecks_api_error_unknown_function = Unknown function
 bloecks_enable_multi_clipboard = Enable Multi-Clipboard
 bloecks_multi_clipboard_notice = Allows copying multiple slices and selective pasting
 bloecks_clipboard_items = Clipboard ({0} items)
-bloecks_paste_all = Paste all
-bloecks_paste_selected = Paste selected
 bloecks_clear_clipboard = Clipboard cleared
 bloecks_select_all = Select all
 bloecks_select_none = Deselect all
@@ -82,7 +79,6 @@ bloecks_js_processing = Processing …
 bloecks_js_unknown_error = Unknown error
 bloecks_js_network_error = Network error – please try again
 bloecks_js_clipboard_one = Clipboard (1 item)
-bloecks_js_paste_position = Paste position
 bloecks_js_clear = Clear
 bloecks_js_clear_error = The clipboard could not be cleared
 bloecks_js_copied_from = copied from: {0} (ID: {1})
@@ -94,3 +90,7 @@ bloecks_js_paste_error = Error while inserting
 # Compact Mode Feature
 bloecks_enable_compact_mode = Enable compact mode
 bloecks_compact_mode_notice = The add block menu is hidden and only appears when hovering over slices
+
+# Paste overlay
+bloecks_paste_above = Paste above
+bloecks_paste_below = Paste below

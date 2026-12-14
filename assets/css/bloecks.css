@@ -8,113 +8,52 @@
 :root {
     --bloecks-surface: #fff;
     --bloecks-surface-head: #f8f9fa;
-    --bloecks-surface-soft: #fafafa;
     --bloecks-hover: #f8f9fa;
     --bloecks-border: #ddd;
     --bloecks-border-soft: #e5e5e5;
     --bloecks-border-item: #f0f0f0;
-    --bloecks-border-actions: #eee;
     --bloecks-text: #333;
-    --bloecks-text-label: #555;
     --bloecks-text-muted: #666;
-    --bloecks-input-bg: #fff;
-    --bloecks-input-border: #ddd;
-    --bloecks-input-hover-bg: #fff;
-    --bloecks-input-hover-border: #999;
-    --bloecks-focus: #007cba;
-    --bloecks-focus-ring: rgba(0, 124, 186, 0.2);
-    --bloecks-arrow: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23666' d='m7.247 4.86-4.796 5.481c-.566.647-.106 1.659.753 1.659h9.592a1 1 0 0 0 .753-1.659l-4.796-5.48a1 1 0 0 0-1.506 0z'/%3E%3C/svg%3E");
 
     /* Ziehen: Platzhalter (ghost), gewählter Block (chosen), Aufblitzen nach dem Ablegen */
     --bloecks-accent: 40, 167, 69;
     --bloecks-chosen-border: #28a745;
-    --bloecks-chosen-bg: rgba(255, 255, 255, 0.95);
-    --bloecks-chosen-text: inherit;
     --bloecks-chosen-shadow: 0 0 0 4px rgba(40, 167, 69, 0.15), 0 8px 24px rgba(0, 0, 0, 0.1);
-    --bloecks-ghost-bg: rgba(248, 249, 250, 0.9);
     --bloecks-ghost-border: #007bff;
-    --bloecks-ghost-text: inherit;
-    --bloecks-ghost-shimmer: rgba(0, 123, 255, 0.1);
-
-    /* Kompakt-Modus: Menü „Block hinzufügen“ */
-    --bloecks-compact-bg: transparent;
-    --bloecks-compact-border: rgba(255, 255, 255, 0.2);
-    --bloecks-compact-shadow: 0 2px 10px 0 rgba(0, 0, 0, 0.5);
-    --bloecks-compact-shadow-open: 0 16px 48px rgba(0, 0, 0, 0.18), 0 4px 16px rgba(0, 0, 0, 0.12);
 }
 
 body.rex-theme-dark,
 html[data-bs-theme="dark"] {
     --bloecks-surface: #2d3748;
     --bloecks-surface-head: #1a202c;
-    --bloecks-surface-soft: #2d3748;
     --bloecks-hover: #4a5568;
     --bloecks-border: #4a5568;
     --bloecks-border-soft: #4a5568;
     --bloecks-border-item: #4a5568;
-    --bloecks-border-actions: #4a5568;
     --bloecks-dropdown-text: #e2e8f0;
     --bloecks-text: #e2e8f0;
-    --bloecks-text-label: #a0aec0;
     --bloecks-text-muted: #a0aec0;
-    --bloecks-input-bg: #4a5568;
-    --bloecks-input-border: #2d3748;
-    --bloecks-input-hover-bg: #718096;
-    --bloecks-input-hover-border: #718096;
-    --bloecks-focus: #63b3ed;
-    --bloecks-focus-ring: rgba(99, 179, 237, 0.2);
-    --bloecks-arrow: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23a0aec0' d='m7.247 4.86-4.796 5.481c-.566.647-.106 1.659.753 1.659h9.592a1 1 0 0 0 .753-1.659l-4.796-5.48a1 1 0 0 0-1.506 0z'/%3E%3C/svg%3E");
     --bloecks-accent: 32, 201, 151;
     --bloecks-chosen-border: #20c997;
-    --bloecks-chosen-bg: rgba(33, 37, 41, 0.95);
-    --bloecks-chosen-text: rgba(255, 255, 255, 0.9);
     --bloecks-chosen-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-    --bloecks-ghost-bg: rgba(52, 58, 64, 0.9);
     --bloecks-ghost-border: #17a2b8;
-    --bloecks-ghost-text: rgba(255, 255, 255, 0.9);
-    --bloecks-ghost-shimmer: rgba(23, 162, 184, 0.15);
-    --bloecks-compact-bg: rgba(33, 37, 41, 0.95);
-    --bloecks-compact-border: rgba(255, 255, 255, 0.1);
-    --bloecks-compact-shadow: 0 2px 10px 0 rgba(0, 0, 0, 0.7);
-    --bloecks-compact-shadow-open: 0 16px 48px rgba(0, 0, 0, 0.35), 0 4px 16px rgba(0, 0, 0, 0.25);
 }
 
 @media (prefers-color-scheme: dark) {
     body.rex-has-theme:not(.rex-theme-light) {
         --bloecks-surface: #2d3748;
         --bloecks-surface-head: #1a202c;
-        --bloecks-surface-soft: #2d3748;
         --bloecks-hover: #4a5568;
         --bloecks-border: #4a5568;
         --bloecks-border-soft: #4a5568;
         --bloecks-border-item: #4a5568;
-        --bloecks-border-actions: #4a5568;
         --bloecks-dropdown-text: #e2e8f0;
-    --bloecks-border-actions: #4a5568;
-    --bloecks-dropdown-text: #e2e8f0;
         --bloecks-text: #e2e8f0;
-        --bloecks-text-label: #a0aec0;
         --bloecks-text-muted: #a0aec0;
-        --bloecks-input-bg: #4a5568;
-        --bloecks-input-border: #2d3748;
-        --bloecks-input-hover-bg: #718096;
-        --bloecks-input-hover-border: #718096;
-        --bloecks-focus: #63b3ed;
-        --bloecks-focus-ring: rgba(99, 179, 237, 0.2);
-        --bloecks-arrow: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23a0aec0' d='m7.247 4.86-4.796 5.481c-.566.647-.106 1.659.753 1.659h9.592a1 1 0 0 0 .753-1.659l-4.796-5.48a1 1 0 0 0-1.506 0z'/%3E%3C/svg%3E");
         --bloecks-accent: 32, 201, 151;
         --bloecks-chosen-border: #20c997;
-        --bloecks-chosen-bg: rgba(33, 37, 41, 0.95);
-        --bloecks-chosen-text: rgba(255, 255, 255, 0.9);
         --bloecks-chosen-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-        --bloecks-ghost-bg: rgba(52, 58, 64, 0.9);
         --bloecks-ghost-border: #17a2b8;
-        --bloecks-ghost-text: rgba(255, 255, 255, 0.9);
-        --bloecks-ghost-shimmer: rgba(23, 162, 184, 0.15);
-        --bloecks-compact-bg: rgba(33, 37, 41, 0.95);
-        --bloecks-compact-border: rgba(255, 255, 255, 0.1);
-        --bloecks-compact-shadow: 0 2px 10px 0 rgba(0, 0, 0, 0.7);
-        --bloecks-compact-shadow-open: 0 16px 48px rgba(0, 0, 0, 0.35), 0 4px 16px rgba(0, 0, 0, 0.25);
     }
 }
 
@@ -143,70 +82,18 @@ html[data-bs-theme="dark"] {
     background: var(--bloecks-surface-head);
 }
 
-.bloecks-clipboard-dropdown .dropdown-position-toggle {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 15px;
-    border-bottom: 1px solid var(--bloecks-border-soft);
-    background: var(--bloecks-surface-soft);
-}
-
-.bloecks-clipboard-dropdown .dropdown-position-toggle label {
-    margin: 0;
-    font-size: 12px;
-    font-weight: 500;
-    white-space: nowrap;
-    color: var(--bloecks-text-label);
-}
-
-.bloecks-clipboard-dropdown .bloecks-position-select {
-    flex: 1;
-    padding: 6px 30px 6px 10px;
-    font-size: 12px;
-    color: var(--bloecks-text);
-    background: var(--bloecks-input-bg) var(--bloecks-arrow) no-repeat right 8px center;
-    background-size: 12px;
-    border: 1px solid var(--bloecks-input-border);
-    border-radius: 4px;
-    outline: none;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    -webkit-appearance: none;
-    -moz-appearance: none;
-    appearance: none;
-}
-
-.bloecks-clipboard-dropdown .bloecks-position-select:hover {
-    border-color: var(--bloecks-input-hover-border);
-    background-color: var(--bloecks-input-hover-bg);
-}
-
-.bloecks-clipboard-dropdown .bloecks-position-select:focus {
-    border-color: var(--bloecks-focus);
-    box-shadow: 0 0 0 1px var(--bloecks-focus-ring);
-}
-
-.bloecks-clipboard-dropdown .bloecks-position-select option {
-    background: var(--bloecks-input-bg);
-    color: var(--bloecks-text);
-}
-
-.bloecks-clipboard-dropdown .dropdown-actions {
-    padding: 8px 15px;
-    border-bottom: 1px solid var(--bloecks-border-actions);
-    background: var(--bloecks-surface-soft);
-}
-
-.bloecks-clipboard-dropdown .dropdown-actions button {
-    margin-right: 8px;
-    padding: 4px 8px;
-    font-size: 12px;
+.bloecks-clipboard-list {
+    max-height: 260px;
+    overflow-y: auto;
 }
 
 .bloecks-clipboard-item {
     display: flex;
     align-items: center;
+    gap: 10px;
+    margin: 0;
     padding: 8px 15px;
+    font-weight: normal;
     border-bottom: 1px solid var(--bloecks-border-item);
     color: var(--bloecks-dropdown-text, inherit);
     cursor: pointer;
@@ -217,11 +104,16 @@ html[data-bs-theme="dark"] {
 }
 
 .bloecks-clipboard-item input[type="checkbox"] {
-    margin-right: 10px;
+    margin: 0;
 }
 
 .bloecks-clipboard-item-info {
     flex: 1;
+}
+
+.bloecks-clipboard-item-title,
+.bloecks-clipboard-item-meta {
+    display: block;
 }
 
 .bloecks-clipboard-item-title {
@@ -240,6 +132,37 @@ html[data-bs-theme="dark"] {
 }
 
 .bloecks-clip-icon.is-cut {
+    color: #dc3545;
+}
+
+/* Fuß: Alle/Keine, Darüber/Darunter einfügen, Leeren */
+.bloecks-dropdown-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 15px;
+    background: var(--bloecks-surface-head);
+    border-top: 1px solid var(--bloecks-border-soft);
+}
+
+.bloecks-dropdown-select {
+    flex-basis: 100%;
+}
+
+.bloecks-dropdown-select .btn-link {
+    padding: 0 8px 0 0;
+}
+
+.bloecks-dropdown-paste {
+    display: flex;
+    gap: 6px;
+}
+
+.bloecks-clipboard-dropdown .bloecks-dropdown-clear,
+.bloecks-clipboard-dropdown .bloecks-dropdown-clear:hover,
+.bloecks-clipboard-dropdown .bloecks-dropdown-clear:focus {
+    margin-left: auto;
     color: #dc3545;
 }
 
@@ -302,22 +225,20 @@ html[data-bs-theme="dark"] {
     list-style: none;
 }
 
-.bloecks-dragdrop .panel-heading,
-.bloecks-dragdrop .panel-title {
+/* Griff ist nur der eigene Kopf des Slices – Panels im Modul-Inhalt (MForm, MBlock, Gridblock …) bleiben unberührt.
+   Beim Überfahren ändern sich weder Padding noch Rahmen, damit nichts springt. */
+.bloecks-dragdrop > .bloecks-slice-container > .rex-slice-output > .rex-page-section > .panel > .panel-heading {
     position: relative;
-    cursor: grab !important;
-    transition: all 0.2s ease;
-}
-
-.bloecks-dragdrop .panel-heading {
     padding-left: 30px; /* Platz für den Griff */
+    cursor: grab;
+    transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 /* Griff ⋮⋮ links im Kopf */
-.bloecks-dragdrop .panel-heading::before {
+.bloecks-dragdrop > .bloecks-slice-container > .rex-slice-output > .rex-page-section > .panel > .panel-heading::before {
     content: "⋮⋮";
     position: absolute;
-    left: 8px;
+    left: 10px;
     top: 50%;
     transform: translateY(-50%);
     color: #6c757d;
@@ -325,113 +246,42 @@ html[data-bs-theme="dark"] {
     font-weight: bold;
     letter-spacing: -2px;
     opacity: 0.6;
+    pointer-events: none;
     transition: opacity 0.2s ease;
 }
 
-.bloecks-dragdrop .panel-heading:hover {
+.bloecks-dragdrop > .bloecks-slice-container > .rex-slice-output > .rex-page-section > .panel > .panel-heading:hover {
     background-color: rgba(108, 117, 125, 0.1);
-    border-left: 3px solid #6c757d;
-    padding-left: 27px;
+    box-shadow: inset 3px 0 0 #6c757d;
 }
 
-.bloecks-dragdrop .panel-heading:hover::before {
+.bloecks-dragdrop > .bloecks-slice-container > .rex-slice-output > .rex-page-section > .panel > .panel-heading:hover::before {
     opacity: 1;
-    color: #495057;
 }
 
-.bloecks-dragdrop .panel-heading:active,
-.bloecks-dragdrop .panel-title:active {
-    cursor: grabbing !important;
-    background-color: rgba(108, 117, 125, 0.2);
+.bloecks-dragdrop > .bloecks-slice-container > .rex-slice-output > .rex-page-section > .panel > .panel-heading:active {
+    cursor: grabbing;
 }
 
 /* Bedienelemente im Kopf bleiben klickbar */
-.bloecks-dragdrop :is(.panel-heading, .panel-title) :is(a, button, input, select) {
-    position: relative;
-    z-index: 10;
-    cursor: pointer !important;
-    pointer-events: auto !important;
+.bloecks-dragdrop > .bloecks-slice-container > .rex-slice-output > .rex-page-section > .panel > .panel-heading :is(a, button, input, select, .btn, .dropdown-toggle) {
+    cursor: pointer;
 }
 
-.bloecks-dragdrop :is(.panel-heading, .panel-title) :is(.btn, .dropdown-toggle) {
-    position: relative;
-    z-index: 15 !important;
-    cursor: pointer !important;
-    pointer-events: auto !important;
-}
-
-.bloecks-dragdrop .panel-heading :is(.btn, .dropdown-toggle):hover {
-    z-index: 20 !important;
-}
-
-/* Platzhalter beim Ziehen */
+/* Ziehen: Rahmen über outline statt Padding, Margin, Border oder Skalierung – die Liste behält ihr Layout */
 .bloecks-sortable-ghost {
-    position: relative;
-    overflow: hidden;
-    margin: 4px 0;
-    padding: 8px;
-    opacity: 0.6;
-    color: var(--bloecks-ghost-text);
-    background: var(--bloecks-ghost-bg);
-    border: 2px dashed var(--bloecks-ghost-border);
-    border-radius: 4px;
-    transform: none !important;
-    -webkit-backdrop-filter: blur(2px);
-    backdrop-filter: blur(2px);
+    opacity: 0.5;
+    outline: 2px dashed var(--bloecks-ghost-border);
+    outline-offset: 2px;
 }
 
-.bloecks-sortable-ghost::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(90deg, transparent, var(--bloecks-ghost-shimmer), transparent);
-    animation: ghostShimmer 2s ease-in-out infinite;
-    pointer-events: none;
-}
-
-@keyframes ghostShimmer {
-    0% { left: -100%; }
-    50%, 100% { left: 100%; }
-}
-
-/* gewählter Block */
 .bloecks-sortable-chosen {
-    position: relative;
-    z-index: 1000;
-    margin: 2px 0;
-    padding: 6px;
-    color: var(--bloecks-chosen-text);
-    background: var(--bloecks-chosen-bg);
-    border: 2px solid var(--bloecks-chosen-border);
-    border-radius: 4px;
+    outline: 2px solid var(--bloecks-chosen-border);
+    outline-offset: 2px;
     box-shadow: var(--bloecks-chosen-shadow);
-    transform: scale(1.01) !important;
-    transition: all 0.2s ease-out;
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
-}
-
-.bloecks-sortable-chosen::after {
-    content: '';
-    position: absolute;
-    inset: -2px;
-    border: 1px solid rgba(var(--bloecks-accent), 0.35);
-    border-radius: 6px;
-    pointer-events: none;
-    animation: chosenGlow 2s ease-in-out infinite;
-}
-
-@keyframes chosenGlow {
-    0%, 100% { opacity: 0.3; }
-    50% { opacity: 0.8; }
 }
 
 .bloecks-dragging {
-    z-index: 1001;
-    opacity: 0.9;
     cursor: grabbing !important;
 }
 
@@ -537,73 +387,63 @@ body.bloecks-drag-active .bloecks-clipboard-dropdown {
     color: white !important;
 }
 
-/* ------------------------------------------------------------------ Kompakt-Modus: „Block hinzufügen“ erst beim Überfahren */
+/* ------------------------------------------------------------------ Kompakt-Modus
+   „Block hinzufügen“ zwischen den Slices nimmt keinen Platz ein und erscheint beim Überfahren (oder per Tastatur-Fokus)
+   als schmale Leiste in der Lücke über dem Slice – mit und ohne Drag & Drop */
 .is--editing .rex-slice-select {
     display: none;
 }
 
-.rex-slice-draggable {
+:is(.bloecks-dragdrop, .bloecks-compact).is--compact {
     position: relative;
+    margin-top: 22px;
 }
 
-:is(.bloecks-dragdrop, .rex-slice-draggable).is--compact .rex-slice-output {
+:is(.bloecks-dragdrop, .bloecks-compact).is--compact .rex-slice-select {
     position: relative;
-    z-index: 5;
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 20;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
 }
 
-:is(.bloecks-dragdrop, .rex-slice-draggable).is--compact:hover .rex-slice-output {
-    transform: translateY(-1px);
-}
-
-:is(.bloecks-dragdrop, .rex-slice-draggable).is--compact .rex-slice-select {
+:is(.bloecks-dragdrop, .bloecks-compact).is--compact .rex-slice-select > .dropdown {
     position: absolute;
+    top: -11px;
     left: 0;
     right: 0;
-    height: 20px;
-    margin: -20px 0 0;
-    overflow: visible;
-}
-
-:is(.bloecks-dragdrop, .rex-slice-draggable).is--compact .rex-slice-select > .dropdown {
-    display: block;
-    position: absolute;
-    top: 50%;
-    left: 5%;
-    right: 5%;
-    z-index: 10;
     width: auto;
     margin: 0;
-    background: var(--bloecks-compact-bg);
-    border: 1px solid var(--bloecks-compact-border);
-    border-radius: 6px;
-    box-shadow: var(--bloecks-compact-shadow);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
     opacity: 0;
-    visibility: hidden;
-    transform: translateY(-25%);
-    transform-origin: center top;
-    transition: transform 300ms ease-out, opacity 300ms ease-out, visibility 300ms ease-out, max-height 0ms linear 300ms;
-}
-
-:is(.bloecks-dragdrop, .rex-slice-draggable).is--compact:hover .rex-slice-select > .dropdown,
-:is(.bloecks-dragdrop, .rex-slice-draggable).is--compact .rex-slice-select > .dropdown.open {
-    opacity: 1;
-    visibility: visible;
+    pointer-events: none;
     transform: translateY(-50%);
-    box-shadow: var(--bloecks-compact-shadow-open);
-    transition: transform 300ms ease-out, opacity 300ms ease-out, visibility 300ms ease-out, max-height 0ms linear 0ms;
+    transition: opacity 0.2s ease;
 }
 
-:is(.bloecks-dragdrop, .rex-slice-draggable).is--compact .rex-slice-select > .dropdown.open {
+/* 20px hoch: passt ganz in die 22px-Lücke und verdeckt den Slice-Kopf nicht */
+:is(.bloecks-dragdrop, .bloecks-compact).is--compact .rex-slice-select > .dropdown > .btn {
+    height: 20px;
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: 12px;
+    line-height: 18px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+:is(.bloecks-dragdrop, .bloecks-compact).is--compact:hover .rex-slice-select > .dropdown,
+:is(.bloecks-dragdrop, .bloecks-compact).is--compact .rex-slice-select > .dropdown:focus-within,
+:is(.bloecks-dragdrop, .bloecks-compact).is--compact .rex-slice-select > .dropdown.open {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+:is(.bloecks-dragdrop, .bloecks-compact).is--compact .rex-slice-select > .dropdown.open {
     z-index: 1010;
 }
 
 @media (prefers-reduced-motion: reduce) {
     .rex-slice.bloecks-highlight,
-    .bloecks-sortable-ghost::before,
-    .bloecks-sortable-chosen::after,
     .bloecks-dropped-flash {
         animation-duration: 0.01s;
         animation-iteration-count: 1;

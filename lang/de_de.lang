@@ -45,7 +45,6 @@ bloecks_error_no_content_permission = Keine Berechtigung zum Bearbeiten dieses I
 bloecks_error_clipboard_empty = Zwischenablage ist leer
 bloecks_error_missing_parameters = Fehlende Parameter
 bloecks_error_insert_failed = Fehler beim Einfügen: {0}
-bloecks_unknown_module = Unbekanntes Modul
 bloecks_error_unknown_article = Unbekannter Artikel
 bloecks_error_unknown_module = Unbekanntes Modul
 
@@ -62,8 +61,6 @@ bloecks_api_error_unknown_function = Unbekannte Funktion
 bloecks_enable_multi_clipboard = Multi-Clipboard aktivieren
 bloecks_multi_clipboard_notice = Ermöglicht mehrere Slices gleichzeitig zu kopieren und selektiv einzufügen
 bloecks_clipboard_items = Zwischenablage ({0} Elemente)
-bloecks_paste_all = Alle einfügen
-bloecks_paste_selected = Ausgewählte einfügen
 bloecks_clear_clipboard = Zwischenablage geleert
 bloecks_select_all = Alle auswählen
 bloecks_select_none = Auswahl aufheben
@@ -87,7 +84,6 @@ bloecks_js_processing = Wird verarbeitet …
 bloecks_js_unknown_error = Unbekannter Fehler
 bloecks_js_network_error = Netzwerkfehler – bitte erneut versuchen
 bloecks_js_clipboard_one = Zwischenablage (1 Element)
-bloecks_js_paste_position = Einfügeposition
 bloecks_js_clear = Leeren
 bloecks_js_clear_error = Die Zwischenablage konnte nicht geleert werden
 bloecks_js_copied_from = kopiert aus: {0} (ID: {1})
@@ -95,3 +91,7 @@ bloecks_js_cut_from = ausgeschnitten aus: {0} (ID: {1})
 bloecks_js_none_selected = Keine Elemente ausgewählt
 bloecks_js_pasting = Füge {0} Elemente ein …
 bloecks_js_paste_error = Fehler beim Einfügen
+
+# Einfüge-Overlay
+bloecks_paste_above = Darüber einfügen
+bloecks_paste_below = Darunter einfügen

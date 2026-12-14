@@ -39,7 +39,7 @@ class Api extends rex_api_function
         $function = rex_request('function', 'string', '');
 
         // Handle copy/paste AJAX operations
-        if (in_array($function, ['copy', 'cut', 'paste', 'clear_clipboard', 'multi_paste', 'get_clipboard_status'])) {
+        if (in_array($function, ['copy', 'cut', 'paste', 'clear_clipboard', 'multi_paste', 'get_clipboard_status'], true)) {
             $this->handleCopyPasteAjax($function);
             exit;
         }
@@ -356,13 +356,13 @@ class Api extends rex_api_function
         $clipboard = rex_session('bloecks_clipboard', 'array', null);
         $multiClipboard = rex_session('bloecks_multi_clipboard', 'array', []);
 
-        // Multi-clipboard is available if setting is enabled AND user has permission
-        $isMultiClipboardAvailable = Backend::isMultiClipboardAvailable();
+        // Session wird nicht mehr gebraucht: Sperre freigeben, damit z. B. ein Klick auf „Einfügen“ nicht wartet
+        session_write_close();
 
         echo json_encode([
             'success' => true,
             'has_clipboard' => !empty($clipboard),
-            'multi_clipboard_enabled' => $isMultiClipboardAvailable,
+            'multi_clipboard_enabled' => Backend::isMultiClipboardAvailable(),
             'multi_clipboard_count' => count($multiClipboard),
             'multi_clipboard_items' => $multiClipboard,
         ]);

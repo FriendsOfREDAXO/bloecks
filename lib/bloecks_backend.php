@@ -71,6 +71,11 @@ class Backend
             $loadDragDropAssets = $dragDropEnabled
                 && ($user->hasPerm('bloecks[]') || $user->hasPerm('bloecks[order]'));
 
+            // Kompakt-Modus braucht nur das Stylesheet, auch ohne Copy/Paste und Drag & Drop
+            if (!$loadCopyPasteAssets && !$loadDragDropAssets && $addon->getConfig('enable_compact_mode', false)) {
+                rex_view::addCssFile($addon->getAssetsUrl('css/bloecks.css'));
+            }
+
             if ($loadCopyPasteAssets || $loadDragDropAssets) {
                 // JS config for drag & drop ordering
                 rex_view::setJsProperty('bloecks', [
@@ -163,7 +168,7 @@ class Backend
             ],
         ];
 
-        // Paste button - always available in slice menu
+        // Einfügen, sobald die Zwischenablage etwas enthält
         if ($clipboard) {
             $sourceInfo = $clipboard['source_info'] ?? null;
 
@@ -221,7 +226,7 @@ class Backend
     {
         $addon = rex_addon::get('bloecks');
 
-        // Only show paste button if there's something in clipboard
+        // Nur wenn die Zwischenablage etwas enthält
         $clipboard = rex_session('bloecks_clipboard', 'array', null);
         if (!$clipboard) {
             return $ep->getSubject();
@@ -326,9 +331,6 @@ class Backend
             'clipboard_empty' => 'bloecks_error_clipboard_empty',
             'clipboard_one' => 'bloecks_js_clipboard_one',
             'clipboard_items' => 'bloecks_clipboard_items',
-            'paste_position' => 'bloecks_js_paste_position',
-            'position_after' => 'bloecks_paste_position_after',
-            'position_before' => 'bloecks_paste_position_before',
             'select_all' => 'bloecks_select_all',
             'select_none' => 'bloecks_select_none',
             'clear' => 'bloecks_js_clear',
@@ -337,8 +339,8 @@ class Backend
             'copied_from' => 'bloecks_js_copied_from',
             'cut_from' => 'bloecks_js_cut_from',
             'paste' => 'bloecks_action_paste',
-            'paste_selected' => 'bloecks_paste_selected',
-            'paste_all' => 'bloecks_paste_all',
+            'paste_above' => 'bloecks_paste_above',
+            'paste_below' => 'bloecks_paste_below',
             'none_selected' => 'bloecks_js_none_selected',
             'pasting' => 'bloecks_js_pasting',
             'paste_error' => 'bloecks_js_paste_error',

@@ -5,12 +5,17 @@ Schlankes REDAXO AddOn für Copy/Cut/Paste und Drag & Drop Sortierung von Slices
 ## Changelog
 
 ### 5.4.0-beta1
+- **Einfüge-Overlay schlanker** ([#185](https://github.com/FriendsOfREDAXO/bloecks/issues/185)): statt Auswahlliste für die Position zwei Knöpfe „Darüber einfügen“ und „Darunter einfügen“, „Leeren“ in der Fußzeile. Bei mehreren Einträgen bleiben die Häkchen – die Knöpfe fügen alle markierten Einträge in der Reihenfolge des Kopierens ein. Die eingestellte Standardposition ist grün hervorgehoben.
+- **Drag & Drop** ([#183](https://github.com/FriendsOfREDAXO/bloecks/issues/183)): Beim Ziehen springt nichts mehr – Rahmen per `outline` statt Padding, Margin oder Skalierung. Gegriffen wird am eigenen Kopf des Slices; Panels im Modul-Inhalt (MForm, MBlock, Gridblock …) starten kein Ziehen mehr und bekommen keinen Griff-Look.
+- **Kompakt-Modus** ([#184](https://github.com/FriendsOfREDAXO/bloecks/issues/184)): „Block hinzufügen“ liegt nicht mehr halb verdeckt über dem Slice-Kopf, sondern erscheint beim Überfahren (oder per Tastatur-Fokus) als schmale Leiste in der Lücke zwischen den Slices. Funktioniert auch ohne Copy/Paste und Drag & Drop.
+- Einfügen schneller: Die Statusabfrage gibt die PHP-Session sofort frei, nach dem Einfügen wird ohne künstliche Pause neu geladen
+- Ablageflächen: Blöcke mit eigenen Listen (z. B. ein Spalten-Layout) überholt man in der Hauptliste nur über ihren Kopf. Gerät der Zeiger zwischen deren Listen, springt der gezogene Block nicht mehr vor oder hinter den Container.
 - Ereignisse `bloecks:dragstart` und `bloecks:dragend` beim Greifen und Loslassen eines Blocks
 - Neue Extension Points, damit AddOns mehrere Slices als Einheit behandeln können (z. B. ein Spalten-Layout mit seinen Inhalten): `BLOECKS_CLIPBOARD_SLICES`, `BLOECKS_PASTE_PRIORITY`, `BLOECKS_SLICES_PASTED`, `BLOECKS_UPDATE_ORDER`
 - Kopieren/Einfügen übernimmt alle Spalten eines Slices, auch die, die andere AddOns an `rex_article_slice` ergänzen
 - Einfügen über Ajax und über URL-Parameter nutzt denselben Code (`FriendsOfRedaxo\Bloecks\Clipboard`)
 - Drag & Drop lädt die Seite neu, wenn ein AddOn die Reihenfolge angepasst hat
-- Einfügen vereinheitlicht: ein Weg für ein und mehrere Elemente (`function=paste`, `multi_paste` bleibt als Alias). Standardposition immer aus den Einstellungen, Reihenfolge wie beim Kopieren, ausgeschnittene Elemente verlassen danach in beiden Fällen die Zwischenablage
+- Einfügen vereinheitlicht: ein Weg für ein und mehrere Elemente (`function=paste`, `multi_paste` bleibt als Alias). Reihenfolge wie beim Kopieren, ausgeschnittene Elemente verlassen danach in beiden Fällen die Zwischenablage
 - Alle Texte in JavaScript und PHP über die Sprachdateien (`rex.bloecks.i18n`); Modul- und Artikelnamen im Dropdown werden maskiert
 - CSS mit Variablen für hell und dunkel (rund 400 Zeilen weniger); das Dropdown wird nur noch dunkel, wenn das REDAXO-Theme dunkel ist oder auf „Automatisch“ steht – nicht mehr bei hellem Theme und dunklem System
 - Kompakt-Modus ohne Drag & Drop zeigt keinen Ziehgriff mehr; Hervorheben nach dem Einfügen per CSS-Animation (berücksichtigt „Bewegung reduzieren“)
@@ -48,9 +53,12 @@ Schlankes REDAXO AddOn für Copy/Cut/Paste und Drag & Drop Sortierung von Slices
 - **Copy & Paste aktivieren/deaktivieren**: Schaltet die Kopieren/Einfügen-Funktionalität ein oder aus
 - **Multi-Clipboard aktivieren/deaktivieren**: Ermöglicht das Kopieren mehrerer Slices und selektives Einfügen
 - **Drag & Drop aktivieren/deaktivieren**: Schaltet die Drag & Drop-Sortierung ein oder aus
-- **Paste Position**: Bestimmt, wo neue Slices eingefügt werden
-  - `after` (Standard): Slices werden **unterhalb** des aktuellen Slices eingefügt
-  - `before`: Slices werden **oberhalb** des aktuellen Slices eingefügt
+- **Standard-Einfügeposition**: Welcher der beiden Einfüge-Knöpfe hervorgehoben ist
+  - `after` (Standard): „Darunter einfügen“
+  - `before`: „Darüber einfügen“
+- **Kompakt-Modus aktivieren/deaktivieren**: „Block hinzufügen“ zwischen den Slices erscheint erst beim Überfahren
+
+Alle Funktionen sind einzeln schaltbar und nach der Installation deaktiviert.
 
 ### Ausschlüsse
 - **Templates ausschließen**: Template-IDs (kommagetrennt), in denen BlÖcks deaktiviert sein soll
@@ -73,36 +81,29 @@ Schlankes REDAXO AddOn für Copy/Cut/Paste und Drag & Drop Sortierung von Slices
 
 ### Copy/Cut/Paste
 1. **Kopieren/Ausschneiden**: Klick auf das entsprechende Icon im Slice-Menü
-2. **Einfügen**: Paste-Button erscheint in verfügbaren Positionen
-3. **Multi-Clipboard**: Bei mehreren kopierten Slices erscheint Dropdown mit Auswahl
-4. **Position**: Je nach Einstellung wird oberhalb oder unterhalb eingefügt
-5. **Rückmeldung**: Toast-Benachrichtigung bestätigt die Aktion
-6. **Navigation**: Automatisches Scrollen zum eingefügten Slice
+2. **Einfügen**: Das Einfüge-Icon erscheint im Slice-Menü, sobald etwas in der Zwischenablage liegt. In einem leeren Artikel erscheint stattdessen ein grüner Knopf über „Block hinzufügen“.
+3. **Einfüge-Overlay**: Ein Klick auf das Einfüge-Icon zeigt die Zwischenablage mit den Knöpfen „Darüber einfügen“ und „Darunter einfügen“ sowie „Leeren“. Die eingestellte Standardposition ist grün.
+4. **Rückmeldung**: Toast-Benachrichtigung bestätigt die Aktion, danach wird zum eingefügten Slice gescrollt.
 
 ### Multi-Clipboard
 1. **Mehrere Slices kopieren**: Beliebig viele Slices nacheinander kopieren/ausschneiden
-2. **Dropdown-Auswahl**: Paste-Button zeigt Anzahl und öffnet Auswahl bei Klick
-3. **Selektives Einfügen**: Einzelne oder mehrere Slices aus Liste auswählen
-4. **Alle einfügen**: Option zum Einfügen aller Clipboard-Elemente
-5. **Verwaltung**: Einzelne Elemente aus Clipboard löschen
+2. **Auswahl**: Im Einfüge-Overlay sind alle Einträge vorausgewählt; mit den Häkchen bzw. „Alle auswählen“ / „Auswahl aufheben“ lässt sich die Auswahl ändern
+3. **Einfügen**: „Darüber“ oder „Darunter“ fügt alle markierten Einträge in der Reihenfolge ein, in der sie kopiert wurden
+4. **Ausgeschnittene Einträge** verschwinden nach dem Einfügen aus der Zwischenablage, kopierte bleiben
 
 ### Drag & Drop
-1. **Verschieben**: Slice am Drag-Handle greifen und ziehen
-2. **Positionierung**: Drop-Zone zeigt gültige Positionen an
+1. **Verschieben**: Slice am Kopf (grauer Balken mit ⋮⋮) greifen und ziehen – Knöpfe im Kopf bleiben normal klickbar
+2. **Positionierung**: Der gezogene Slice wird umrandet, die Liste behält ihr Layout
 3. **Bestätigung**: Toast-Benachrichtigung bei erfolgreicher Sortierung
 
-### Einfügeposition konfigurieren
-Die **Paste Position** bestimmt das Verhalten beim Einfügen:
-- **Nach unten** (`after`): Neue Slices werden unter dem aktuellen Slice eingefügt
-- **Nach oben** (`before`): Neue Slices werden über dem aktuellen Slice eingefügt
+### Kompakt-Modus
+„Block hinzufügen“ zwischen den Slices nimmt keinen Platz ein. Beim Überfahren eines Slices erscheint darüber eine schmale Leiste in der Lücke zum vorherigen Slice; per Tab-Taste ist sie ebenfalls erreichbar. Der Kompakt-Modus funktioniert mit und ohne Drag & Drop. Der letzte „Block hinzufügen“-Knopf am Ende des Artikels bleibt immer sichtbar.
 
-Diese Einstellung kann in `AddOns → BLOECKS → Einstellungen` geändert werden und gilt global für alle Benutzer.
-
-## Entwicklung
-```bash
-npm install
-npm run copy-assets
-```
+## Kompatibilität mit MForm, MBlock und Gridblock
+- Kopieren und Ausschneiden übernehmen alle Spalten eines Slices 1:1, auch solche, die andere AddOns an `rex_article_slice` ergänzen. JSON-Werte von MBlock und Gridblock bleiben unverändert.
+- Drag & Drop greift nur am eigenen Kopf des Slices. Panels und Köpfe im Modul-Inhalt (z. B. Gridblock-Spalten, MBlock-Einträge) lösen kein Ziehen aus.
+- BlÖcks greift nicht in Modul-Eingaben oder die Slice-Bearbeitung ein, sondern nutzt die Extension Points `SLICE_SHOW`, `STRUCTURE_CONTENT_SLICE_MENU` und `STRUCTURE_CONTENT_MODULE_SELECT`.
+- Ersetzt ein anderes AddOn die Modulauswahl (z. B. Module Organizer), funktioniert der Kompakt-Modus weiter, solange die Auswahl im üblichen `.rex-slice-select > .dropdown` liegt.
 
 ## Entwicklung
 
@@ -142,7 +143,8 @@ npm run update-sortable
 
 Eigene Listen im Backend (z. B. die Spalten eines Layouts) lassen sich mit der Hauptliste verbinden. Die Liste bekommt
 `data-bloecks-dropzone="<schlüssel>"`, ihre Einträge sind die `.bloecks-dragdrop`-Wrapper der Slices. Mit
-`data-bloecks-reject="<Selektor>"` weist sie Blöcke ab, die den Selektor enthalten (etwa ein weiteres Layout). Wer die
+`data-bloecks-reject="<Selektor>"` weist sie Blöcke ab, die den Selektor enthalten (etwa ein weiteres Layout). Blöcke, die Ablageflächen enthalten, werden in der
+Hauptliste nur über ihren Kopf (`.panel-heading`) überholt. Wer die
 Listen nach dem Laden von bloecks aufbaut, ruft danach `BLOECKS.destroy(); BLOECKS.init();` auf. Ob bloecks das kann,
 steht in `rex.bloecks.dropzones`.
 

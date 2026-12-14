@@ -29,6 +29,7 @@ default_config:
     enable_copy_paste: false
     enable_drag_drop: false
     enable_multi_clipboard: false
+    enable_compact_mode: false
     paste_position: 'after'
     templates_exclude: ''
     modules_exclude: ''
