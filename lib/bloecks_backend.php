@@ -8,10 +8,10 @@ use rex_article;
 use rex_article_cache;
 use rex_article_revision;
 use rex_be_controller;
-use rex_content_service;
 use rex_csrf_token;
 use rex_extension;
 use rex_extension_point;
+use rex_functional_exception;
 use rex_i18n;
 use rex_sql;
 use rex_sql_exception;
@@ -460,24 +460,13 @@ class Backend
                     break;
                 }
 
-                // Store slice data in session
-                $fields = ['module_id', 'status'];
-                for ($i = 1; $i <= 20; ++$i) {
-                    $fields[] = 'value' . $i;
+                try {
+                    $group = Clipboard::collect($row, $action);
+                } catch (rex_functional_exception $e) {
+                    $msg = rex_view::warning($e->getMessage());
+                    break;
                 }
-                for ($i = 1; $i <= 5; ++$i) {
-                    $fields[] = 'media' . $i;
-                    $fields[] = 'medialist' . $i;
-                }
-                for ($i = 1; $i <= 5; ++$i) {
-                    $fields[] = 'link' . $i;
-                    $fields[] = 'linklist' . $i;
-                }
-
-                $data = [];
-                foreach ($fields as $field) {
-                    $data[$field] = $row[$field];
-                }
+                $data = Clipboard::sliceData($row);
 
                 // Get source slice info for tooltips
                 $sourceArticle = rex_article::get($row['article_id'], $row['clang_id']);
@@ -489,7 +478,9 @@ class Backend
 
                 rex_set_session('bloecks_clipboard', [
                     'data' => $data,
+                    'slices' => $group['slices'],
                     'source_slice_id' => $sliceId,
+                    'source_slice_ids' => $group['source_slice_ids'],
                     'source_revision' => $row['revision'] ?? 0, // Store source revision
                     'action' => $action,
                     'timestamp' => time(),
@@ -522,76 +513,13 @@ class Backend
                     break;
                 }
 
-                $data = $clipboard['data'];
-
-                // Check if user has content edit permissions for target article
-                if (!self::hasContentEditPermission($articleId, $clang, $data['module_id'])) {
-                    $msg = rex_view::warning(rex_i18n::msg('bloecks_error_no_content_permission'));
-                    break;
-                }
-
-                // Determine priority for insertion
-                $priority = 1;
-                $sql = rex_sql::factory();
-
-                // Get revision from Version plugin if available
-                $revision = 0; // Default revision (LIVE)
-                if (class_exists('rex_article_revision')) {
-                    $revision = rex_article_revision::getSessionArticleRevision($articleId);
-                }
-
-                if ($targetSlice) {
-                    $sql->setQuery('SELECT priority FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$targetSlice]);
-                    if ($sql->getRows()) {
-                        $priority = (int) $sql->getValue('priority') + 1; // Insert AFTER target slice
-                        // Shift existing slices down (only in current revision)
-                        $shift = rex_sql::factory();
-                        $shift->setQuery(
-                            'UPDATE ' . rex::getTablePrefix() . 'article_slice
-                             SET priority = priority + 1
-                             WHERE article_id=? AND clang_id=? AND revision=? AND priority>=?',
-                            [$articleId, $clang, $revision, $priority],
-                        );
-                    }
-                } else {
-                    $priority = (int) ($sql->getArray(
-                        'SELECT MAX(priority) p FROM ' . rex::getTablePrefix() . 'article_slice
-                         WHERE article_id=? AND clang_id=? AND revision=?',
-                        [$articleId, $clang, $revision],
-                    )[0]['p'] ?? 0) + 1;
-                }
-
-                // Insert new slice
-                $ins = rex_sql::factory();
-                $ins->setTable(rex::getTablePrefix() . 'article_slice');
-                $ins->setValue('article_id', $articleId);
-                $ins->setValue('clang_id', $clang);
-                $ins->setValue('ctype_id', $ctype);
-                $ins->setValue('priority', $priority);
-                $ins->setValue('revision', $revision);
-
-                foreach ($data as $k => $v) {
-                    $ins->setValue($k, $v);
-                }
-
-                $ins->addGlobalCreateFields();
-                $ins->addGlobalUpdateFields();
-
                 try {
-                    $ins->insert();
-                    $newSliceId = $ins->getLastId();
-
-                    // If cut, delete original slice
+                    $result = Clipboard::insert($clipboard, (int) $targetSlice, (int) $articleId, (int) $clang, (int) $ctype, 'after');
+                    if (!$result['success']) {
+                        $msg = rex_view::warning($result['message']);
+                        break;
+                    }
                     if ('cut' === $clipboard['action']) {
-                        $srcId = (int) $clipboard['source_slice_id'];
-                        if ($srcId && $srcId > 0) {
-                            // Check if slice still exists before trying to delete it
-                            $checkSql = rex_sql::factory();
-                            $checkSql->setQuery('SELECT id FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$srcId]);
-                            if ($checkSql->getRows() > 0) {
-                                rex_content_service::deleteSlice($srcId);
-                            }
-                        }
                         rex_unset_session('bloecks_clipboard');
                     }
 

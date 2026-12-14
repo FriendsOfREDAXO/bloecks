@@ -3,13 +3,13 @@
 namespace FriendsOfRedaxo\Bloecks;
 
 use rex;
-use rex_addon;
 use rex_api_function;
 use rex_article;
 use rex_article_cache;
-use rex_article_revision;
 use rex_article_slice_history;
-use rex_content_service;
+use rex_extension;
+use rex_extension_point;
+use rex_functional_exception;
 use rex_i18n;
 use rex_plugin;
 use rex_sql;
@@ -26,6 +26,7 @@ use function sprintf;
 class Api extends rex_api_function
 {
     protected $published = false;  // Backend calls only
+
 
     public function execute(): never
     {
@@ -49,11 +50,19 @@ class Api extends rex_api_function
                 exit;
             }
 
+            $order = array_values(array_filter(array_map('intval', (array) $order)));
+
+            // AddOns können die neue Reihenfolge anpassen (z. B. zusammengehörige Slices beisammen halten)
+            $requested = $order;
+            $order = array_values(array_filter(array_map('intval', (array) rex_extension::registerPoint(new rex_extension_point('BLOECKS_UPDATE_ORDER', $order, [
+                'article_id' => $article_id,
+                'clang_id' => $article_clang,
+                'requested_order' => $requested,
+            ])))));
+
             $sql = rex_sql::factory();
             foreach ($order as $key => $value) {
-                if ($value) { // Skip empty values
-                    $sql->setQuery('UPDATE ' . rex::getTablePrefix() . 'article_slice SET priority = :prio WHERE id = :id', ['prio' => $key + 1, 'id' => $value]);
-                }
+                $sql->setQuery('UPDATE ' . rex::getTablePrefix() . 'article_slice SET priority = :prio WHERE id = :id', ['prio' => $key + 1, 'id' => $value]);
             }
 
             if (rex_plugin::get('structure', 'history')->isAvailable()) {
@@ -61,7 +70,8 @@ class Api extends rex_api_function
             }
             rex_article_cache::delete($article_id, $article_clang);
 
-            echo json_encode([$function, $order, $article_id]);
+            // Wurde die Reihenfolge angepasst, muss das Backend neu laden, um sie richtig zu zeigen
+            echo json_encode([$function, $order, $article_id, 'reload_needed' => $order !== $requested]);
             exit;
         }
 
@@ -131,24 +141,15 @@ class Api extends rex_api_function
             return;
         }
 
-        // Store slice data in session (same logic as backend)
-        $fields = ['module_id', 'status'];
-        for ($i = 1; $i <= 20; ++$i) {
-            $fields[] = 'value' . $i;
+        try {
+            $group = Clipboard::collect($row, $action);
+        } catch (rex_functional_exception $e) {
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+            return;
         }
-        for ($i = 1; $i <= 5; ++$i) {
-            $fields[] = 'media' . $i;
-            $fields[] = 'medialist' . $i;
-        }
-        for ($i = 1; $i <= 5; ++$i) {
-            $fields[] = 'link' . $i;
-            $fields[] = 'linklist' . $i;
-        }
-
-        $data = [];
-        foreach ($fields as $field) {
-            $data[$field] = $row[$field];
-        }
+        $slices = $group['slices'];
+        $sourceIds = $group['source_slice_ids'];
+        $data = Clipboard::sliceData($row);
 
         // Get source slice info
         $sourceArticle = rex_article::get($row['article_id'], $row['clang_id']);
@@ -161,13 +162,15 @@ class Api extends rex_api_function
         // Create clipboard item
         $clipboardItem = [
             'data' => $data,
+            'slices' => $slices,
             'source_slice_id' => $sliceId,
+            'source_slice_ids' => $sourceIds,
             'source_revision' => $row['revision'] ?? 0,
             'action' => $action,
             'timestamp' => time(),
             'source_info' => [
                 'article_name' => $sourceArticle ? $sourceArticle->getName() : rex_i18n::msg('bloecks_error_unknown_article'),
-                'module_name' => $moduleName,
+                'module_name' => count($slices) > 1 ? $moduleName . ' (+' . (count($slices) - 1) . ')' : $moduleName,
                 'article_id' => $row['article_id'],
                 'clang_id' => $row['clang_id'],
             ],
@@ -257,103 +260,14 @@ class Api extends rex_api_function
             return;
         }
 
-        $data = $clipboard['data'];
-        $user = rex::getUser();
-
-        // Check if user has content edit permissions for target article
-        if (!Backend::hasContentEditPermission($articleId, $clang, $data['module_id'])) {
-            echo json_encode(['success' => false, 'message' => rex_i18n::msg('bloecks_error_no_content_permission')]);
-            return;
-        }
-
-        // Determine priority for insertion
-        $priority = 1;
-        $sql = rex_sql::factory();
-
-        // Get revision from Version plugin if available
-        $revision = 0; // Default revision (LIVE)
-        if (class_exists('rex_article_revision')) {
-            $revision = rex_article_revision::getSessionArticleRevision($articleId);
-        }
-
-        // Get paste position from parameter or config
-        if (null === $pastePosition) {
-            $addon = rex_addon::get('bloecks');
-            $pastePosition = $addon->getConfig('paste_position', 'after');
-        }
-
-        if ($targetSlice) {
-            $sql->setQuery('SELECT priority FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$targetSlice]);
-            if ($sql->getRows()) {
-                $currentPriority = (int) $sql->getValue('priority');
-
-                if ('before' === $pastePosition) {
-                    $priority = $currentPriority; // Insert at current priority
-                    // Shift target slice and all following slices down
-                    $shift = rex_sql::factory();
-                    $shift->setQuery(
-                        'UPDATE ' . rex::getTablePrefix() . 'article_slice
-                         SET priority = priority + 1
-                         WHERE article_id=? AND clang_id=? AND revision=? AND priority>=?',
-                        [$articleId, $clang, $revision, $priority],
-                    );
-                } else {
-                    $priority = $currentPriority + 1; // Insert AFTER target slice
-                    // Shift existing slices down (only in current revision)
-                    $shift = rex_sql::factory();
-                    $shift->setQuery(
-                        'UPDATE ' . rex::getTablePrefix() . 'article_slice
-                         SET priority = priority + 1
-                         WHERE article_id=? AND clang_id=? AND revision=? AND priority>=?',
-                        [$articleId, $clang, $revision, $priority],
-                    );
-                }
-            }
-        } else {
-            $priority = (int) ($sql->getArray(
-                'SELECT MAX(priority) p FROM ' . rex::getTablePrefix() . 'article_slice
-                 WHERE article_id=? AND clang_id=? AND revision=?',
-                [$articleId, $clang, $revision],
-            )[0]['p'] ?? 0) + 1;
-        }
-
-        // Insert new slice
-        $ins = rex_sql::factory();
-        $ins->setTable(rex::getTablePrefix() . 'article_slice');
-        $ins->setValue('article_id', $articleId);
-        $ins->setValue('clang_id', $clang);
-        $ins->setValue('ctype_id', $ctype);
-        $ins->setValue('priority', $priority);
-        $ins->setValue('revision', $revision);
-
-        foreach ($data as $k => $v) {
-            $ins->setValue($k, $v);
-        }
-
-        $ins->addGlobalCreateFields();
-        $ins->addGlobalUpdateFields();
-
         try {
-            $ins->insert();
-            $newSliceId = $ins->getLastId();
+            $result = Clipboard::insert($clipboard, (int) $targetSlice, (int) $articleId, (int) $clang, (int) $ctype, $pastePosition);
+            if (!$result['success']) {
+                echo json_encode($result);
+                return;
+            }
 
-            // If cut, delete original slice
             if ('cut' === $clipboard['action']) {
-                $srcId = (int) $clipboard['source_slice_id'];
-                if ($srcId && $srcId > 0) {
-                    // Check if slice still exists before trying to delete it
-                    $checkSql = rex_sql::factory();
-                    $checkSql->setQuery('SELECT id, article_id, clang_id FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$srcId]);
-                    if ($checkSql->getRows() > 0) {
-                        $sourceArticleId = $checkSql->getValue('article_id');
-                        $sourceClangId = $checkSql->getValue('clang_id');
-
-                        rex_content_service::deleteSlice($srcId);
-
-                        // Clear cache of source article so it disappears from frontend
-                        rex_article_cache::delete($sourceArticleId, $sourceClangId);
-                    }
-                }
                 rex_unset_session('bloecks_clipboard');
             }
 
@@ -370,7 +284,8 @@ class Api extends rex_api_function
                 'success' => true,
                 'message' => $message,
                 'reload_needed' => true,
-                'new_slice_id' => $newSliceId,
+                'new_slice_id' => $result['new_slice_id'],
+                'new_slice_ids' => $result['new_slice_ids'],
                 'scroll_to_slice' => true,
             ]);
         } catch (rex_sql_exception $e) {
@@ -450,11 +365,11 @@ class Api extends rex_api_function
 
                 if ($result['success']) {
                     ++$insertedCount;
-                    $newSliceIds[] = $result['new_slice_id'];
+                    array_push($newSliceIds, ...$result['new_slice_ids']);
 
                     // Update targetSlice for next insertion to maintain order
                     if ('after' === $pastePosition) {
-                        $targetSlice = $result['new_slice_id'];
+                        $targetSlice = end($result['new_slice_ids']);
                     }
 
                     // If cut, remove from multi-clipboard
@@ -482,108 +397,10 @@ class Api extends rex_api_function
 
     private function pasteSingleItem($clipboard, $targetSlice, $articleId, $clang, $ctype, $pastePosition = null)
     {
-        $data = $clipboard['data'];
-        $user = rex::getUser();
-
-        // Check permissions
-        if (!Backend::hasContentEditPermission($articleId, $clang, $data['module_id'])) {
-            return ['success' => false, 'message' => rex_i18n::msg('bloecks_error_no_content_permission')];
-        }
-
-        // Determine priority for insertion
-        $priority = 1;
-        $sql = rex_sql::factory();
-
-        // Get revision from Version plugin if available
-        $revision = 0; // Default revision (LIVE)
-        if (class_exists('rex_article_revision')) {
-            $revision = rex_article_revision::getSessionArticleRevision($articleId);
-        }
-
-        // Get paste position from parameter or config
-        if (null === $pastePosition) {
-            $addon = rex_addon::get('bloecks');
-            $pastePosition = $addon->getConfig('paste_position', 'after');
-        }
-
-        if ($targetSlice) {
-            $sql->setQuery('SELECT priority FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$targetSlice]);
-            if ($sql->getRows()) {
-                $currentPriority = (int) $sql->getValue('priority');
-
-                if ('before' === $pastePosition) {
-                    $priority = $currentPriority; // Insert at current priority
-                    // Shift target slice and all following slices down
-                    $shift = rex_sql::factory();
-                    $shift->setQuery(
-                        'UPDATE ' . rex::getTablePrefix() . 'article_slice
-                         SET priority = priority + 1
-                         WHERE article_id=? AND clang_id=? AND revision=? AND priority>=?',
-                        [$articleId, $clang, $revision, $priority],
-                    );
-                } else {
-                    $priority = $currentPriority + 1; // Insert AFTER target slice
-                    // Shift existing slices down (only in current revision)
-                    $shift = rex_sql::factory();
-                    $shift->setQuery(
-                        'UPDATE ' . rex::getTablePrefix() . 'article_slice
-                         SET priority = priority + 1
-                         WHERE article_id=? AND clang_id=? AND revision=? AND priority>=?',
-                        [$articleId, $clang, $revision, $priority],
-                    );
-                }
-            }
-        } else {
-            $priority = (int) ($sql->getArray(
-                'SELECT MAX(priority) p FROM ' . rex::getTablePrefix() . 'article_slice
-                 WHERE article_id=? AND clang_id=? AND revision=?',
-                [$articleId, $clang, $revision],
-            )[0]['p'] ?? 0) + 1;
-        }
-
-        // Insert new slice
-        $ins = rex_sql::factory();
-        $ins->setTable(rex::getTablePrefix() . 'article_slice');
-        $ins->setValue('article_id', $articleId);
-        $ins->setValue('clang_id', $clang);
-        $ins->setValue('ctype_id', $ctype);
-        $ins->setValue('priority', $priority);
-        $ins->setValue('revision', $revision);
-
-        foreach ($data as $k => $v) {
-            $ins->setValue($k, $v);
-        }
-
-        $ins->addGlobalCreateFields();
-        $ins->addGlobalUpdateFields();
-
-        $ins->insert();
-        $newSliceId = $ins->getLastId();
-
-        // If cut, delete original slice
-        if ('cut' === $clipboard['action']) {
-            $srcId = (int) $clipboard['source_slice_id'];
-            if ($srcId && $srcId > 0) {
-                // Check if slice still exists before trying to delete it
-                $checkSql = rex_sql::factory();
-                $checkSql->setQuery('SELECT id, article_id, clang_id FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$srcId]);
-                if ($checkSql->getRows() > 0) {
-                    $sourceArticleId = $checkSql->getValue('article_id');
-                    $sourceClangId = $checkSql->getValue('clang_id');
-
-                    rex_content_service::deleteSlice($srcId);
-
-                    // Clear cache of source article so it disappears from frontend
-                    // Only clear if source and target are different to avoid redundant cache clear
-                    if ($sourceArticleId !== $articleId || $sourceClangId !== $clang) {
-                        rex_article_cache::delete($sourceArticleId, $sourceClangId);
-                    }
-                }
-            }
-        }
-
-        return ['success' => true, 'new_slice_id' => $newSliceId];
+        return Clipboard::insert($clipboard, (int) $targetSlice, (int) $articleId, (int) $clang, (int) $ctype, $pastePosition);
     }
+
+
 
     private function handleGetClipboardStatus()
     {

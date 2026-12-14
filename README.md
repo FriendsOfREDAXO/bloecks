@@ -4,6 +4,12 @@ Schlankes REDAXO AddOn für Copy/Cut/Paste und Drag & Drop Sortierung von Slices
 
 ## Changelog
 
+### 5.4.0 (in Arbeit)
+- Neue Extension Points, damit AddOns mehrere Slices als Einheit behandeln können (z. B. ein Spalten-Layout mit seinen Inhalten): `BLOECKS_CLIPBOARD_SLICES`, `BLOECKS_PASTE_PRIORITY`, `BLOECKS_SLICES_PASTED`, `BLOECKS_UPDATE_ORDER`
+- Kopieren/Einfügen übernimmt alle Spalten eines Slices, auch die, die andere AddOns an `rex_article_slice` ergänzen
+- Einfügen über Ajax und über URL-Parameter nutzt denselben Code (`FriendsOfRedaxo\Bloecks\Clipboard`)
+- Drag & Drop lädt die Seite neu, wenn ein AddOn die Reihenfolge angepasst hat
+
 ### 5.3.2
 - Scope-Fix für Toast-Erkennung: Konvertierung von Backend-Alerts zu BLOECKS-Toasts erfolgt nur noch für BLOECKS-eigene, markierte Meldungen.
 - Verhindert Fehltrigger mit Alerts aus anderen AddOns.
@@ -110,6 +116,26 @@ npm run update-sortable
 - JS init über `rex:ready`
 - Session-basierte Zwischenablage
 - REDAXO Extension Points für nahtlose Integration
+
+### Extension Points für andere AddOns
+
+| Extension Point | Subject | Params | Zweck |
+|---|---|---|---|
+| `BLOECKS_CLIPBOARD_SLICES` | Liste der Slice-IDs (zunächst nur der gewählte Slice) | `slice_id`, `article_id`, `clang_id`, `ctype_id`, `revision`, `module_id`, `action` (`copy`/`cut`) | Zusammengehörige Slices gemeinsam kopieren/ausschneiden. Es zählen nur Slices aus demselben Artikel, ctype und derselben Revision; eingefügt wird in ihrer bisherigen Reihenfolge. |
+| `BLOECKS_PASTE_PRIORITY` | Priorität, an der eingefügt wird | `article_id`, `clang_id`, `ctype_id`, `revision`, `target_slice_id`, `position`, `action`, `slices` (Daten der einzufügenden Slices) | Einfügeposition anpassen. |
+| `BLOECKS_SLICES_PASTED` | IDs der neuen Slices (nur lesend) | wie `BLOECKS_PASTE_PRIORITY` | Nacharbeiten, z. B. eigene Spalten der neuen Slices setzen. |
+| `BLOECKS_UPDATE_ORDER` | Neue Reihenfolge (Slice-IDs) beim Drag & Drop | `article_id`, `clang_id`, `requested_order` | Reihenfolge anpassen. Weicht sie vom Ergebnis des Ziehens ab, lädt das Backend neu. |
+
+Beispiel: ein Layout-Modul nimmt seine Inhalte beim Kopieren mit.
+
+```php
+rex_extension::register('BLOECKS_CLIPBOARD_SLICES', static function (rex_extension_point $ep) {
+    if (MY_LAYOUT_MODULE_ID !== $ep->getParam('module_id')) {
+        return $ep->getSubject();
+    }
+    return array_merge($ep->getSubject(), my_children_of($ep->getParam('slice_id')));
+});
+```
 
 ## Lizenz
 MIT

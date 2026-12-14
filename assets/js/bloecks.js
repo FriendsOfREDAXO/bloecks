@@ -275,6 +275,12 @@ var BLOECKS = (function($) {
                 'order': JSON.stringify(sliceOrder)
             },
             success: function(response) {
+                // Ein AddOn hat die Reihenfolge angepasst (BLOECKS_UPDATE_ORDER): neu laden, damit die Anzeige stimmt
+                if (response && response.reload_needed) {
+                    window.location.reload();
+                    return;
+                }
+
                 // Show success toast instead of relying on page reload
                 BLOECKS.showToast('Slice-Reihenfolge aktualisiert', 'success', 3000);
                 
