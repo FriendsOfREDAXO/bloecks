@@ -18,6 +18,11 @@ page:
             subPath: README.md
             icon: rex-icon fa-book
             itemclass: pull-right
+        changelog:
+            title: 'translate:bloecks_changelog'
+            subPath: CHANGELOG.md
+            icon: rex-icon fa-list
+            itemclass: pull-right
 
 requires:
     packages:
