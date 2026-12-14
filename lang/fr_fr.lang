@@ -1,5 +1,4 @@
 bloecks_navigation = blÖcks
-bloecks_overview = Aperçu
 bloecks_settings = Paramètres
 bloecks_docs = Documentation
 bloecks_enable_copy_paste = Activer Copier & Coller
@@ -9,13 +8,6 @@ bloecks_templates_exclude = Exclure les IDs de template
 bloecks_modules_exclude = Exclure les IDs de module
 bloecks_csv_notice = Liste d'IDs séparés par des virgules
 bloecks_no_permission = Aucune autorisation
-bloecks_feat_copy = Copier, couper et coller des slices
-bloecks_feat_order = Réorganiser les slices par glisser-déposer
-bloecks_intro = Outil léger pour copier/coller, couper et glisser-déposer des slices.
-bloecks_enabled = Activé
-bloecks_disabled = Désactivé
-bloecks_drag_move = Déplacer la slice
-bloecks_drag_handle = Déplacer
 
 # Permissions
 perm_general_bloecks[] = Accès complet à toutes les fonctionnalités blÖcks

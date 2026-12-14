@@ -1,5 +1,4 @@
 bloecks_navigation = blÖcks
-bloecks_overview = Panoramica
 bloecks_settings = Impostazioni
 bloecks_docs = Documentazione
 bloecks_enable_copy_paste = Abilita Copia & Incolla
@@ -9,13 +8,6 @@ bloecks_templates_exclude = Escludi ID template
 bloecks_modules_exclude = Escludi ID modulo
 bloecks_csv_notice = Lista di ID separati da virgole
 bloecks_no_permission = Nessuna autorizzazione
-bloecks_feat_copy = Copia, taglia e incolla slice
-bloecks_feat_order = Riordina slice tramite trascinamento
-bloecks_intro = Strumento leggero per copia/incolla, taglia e trascina & rilascia di slice.
-bloecks_enabled = Abilitato
-bloecks_disabled = Disabilitato
-bloecks_drag_move = Sposta slice
-bloecks_drag_handle = Sposta
 
 # Permissions
 perm_general_bloecks[] = Accesso completo a tutte le funzionalità blÖcks

@@ -7,9 +7,10 @@ use rex_addon;
 use rex_api_function;
 use rex_article;
 use rex_article_cache;
-use rex_article_revision;
 use rex_article_slice_history;
-use rex_content_service;
+use rex_extension;
+use rex_extension_point;
+use rex_functional_exception;
 use rex_i18n;
 use rex_plugin;
 use rex_sql;
@@ -18,7 +19,6 @@ use rex_sql_exception;
 use function count;
 use function in_array;
 use function is_array;
-use function sprintf;
 
 /**
  * API endpoint for drag & drop ordering (exactly like slice_columns sorter.php).
@@ -27,12 +27,19 @@ class Api extends rex_api_function
 {
     protected $published = false;  // Backend calls only
 
+    /** Alle Aufrufe kommen aus bloecks.js und senden das Token aus rex.bloecks.token mit */
+    protected function requiresCsrfProtection(): bool
+    {
+        return true;
+    }
+
+
     public function execute(): never
     {
         $function = rex_request('function', 'string', '');
 
         // Handle copy/paste AJAX operations
-        if (in_array($function, ['copy', 'cut', 'paste', 'clear_clipboard', 'multi_paste', 'get_clipboard_status'])) {
+        if (in_array($function, ['copy', 'cut', 'paste', 'clear_clipboard', 'multi_paste', 'get_clipboard_status'], true)) {
             $this->handleCopyPasteAjax($function);
             exit;
         }
@@ -49,11 +56,28 @@ class Api extends rex_api_function
                 exit;
             }
 
+            $order = array_values(array_filter(array_map('intval', (array) $order)));
+
+            // Ablagefläche je Slice (data-bloecks-dropzone, '' = Hauptliste) – für AddOns mit eigenen Listen
+            $dropzones = [];
+            foreach ((array) json_decode(rex_request('dropzones', 'string', ''), true) as $id => $zone) {
+                if (is_scalar($zone)) {
+                    $dropzones[(int) $id] = (string) $zone;
+                }
+            }
+
+            // AddOns können die neue Reihenfolge anpassen (z. B. zusammengehörige Slices beisammen halten)
+            $requested = $order;
+            $order = array_values(array_filter(array_map('intval', (array) rex_extension::registerPoint(new rex_extension_point('BLOECKS_UPDATE_ORDER', $order, [
+                'article_id' => $article_id,
+                'clang_id' => $article_clang,
+                'requested_order' => $requested,
+                'dropzones' => $dropzones,
+            ])))));
+
             $sql = rex_sql::factory();
             foreach ($order as $key => $value) {
-                if ($value) { // Skip empty values
-                    $sql->setQuery('UPDATE ' . rex::getTablePrefix() . 'article_slice SET priority = :prio WHERE id = :id', ['prio' => $key + 1, 'id' => $value]);
-                }
+                $sql->setQuery('UPDATE ' . rex::getTablePrefix() . 'article_slice SET priority = :prio WHERE id = :id', ['prio' => $key + 1, 'id' => $value]);
             }
 
             if (rex_plugin::get('structure', 'history')->isAvailable()) {
@@ -61,7 +85,8 @@ class Api extends rex_api_function
             }
             rex_article_cache::delete($article_id, $article_clang);
 
-            echo json_encode([$function, $order, $article_id]);
+            // Wurde die Reihenfolge angepasst, muss das Backend neu laden, um sie richtig zu zeigen
+            echo json_encode([$function, $order, $article_id, 'reload_needed' => $order !== $requested]);
             exit;
         }
 
@@ -84,15 +109,12 @@ class Api extends rex_api_function
                 break;
 
             case 'paste':
+            case 'multi_paste': // früherer Name, gleiches Verhalten
                 $this->handlePaste();
                 break;
 
             case 'clear_clipboard':
                 $this->handleClearClipboard();
-                break;
-
-            case 'multi_paste':
-                $this->handleMultiPaste();
                 break;
 
             case 'get_clipboard_status':
@@ -131,24 +153,15 @@ class Api extends rex_api_function
             return;
         }
 
-        // Store slice data in session (same logic as backend)
-        $fields = ['module_id', 'status'];
-        for ($i = 1; $i <= 20; ++$i) {
-            $fields[] = 'value' . $i;
+        try {
+            $group = Clipboard::collect($row, $action);
+        } catch (rex_functional_exception $e) {
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+            return;
         }
-        for ($i = 1; $i <= 5; ++$i) {
-            $fields[] = 'media' . $i;
-            $fields[] = 'medialist' . $i;
-        }
-        for ($i = 1; $i <= 5; ++$i) {
-            $fields[] = 'link' . $i;
-            $fields[] = 'linklist' . $i;
-        }
-
-        $data = [];
-        foreach ($fields as $field) {
-            $data[$field] = $row[$field];
-        }
+        $slices = $group['slices'];
+        $sourceIds = $group['source_slice_ids'];
+        $data = Clipboard::sliceData($row);
 
         // Get source slice info
         $sourceArticle = rex_article::get($row['article_id'], $row['clang_id']);
@@ -161,13 +174,15 @@ class Api extends rex_api_function
         // Create clipboard item
         $clipboardItem = [
             'data' => $data,
+            'slices' => $slices,
             'source_slice_id' => $sliceId,
+            'source_slice_ids' => $sourceIds,
             'source_revision' => $row['revision'] ?? 0,
             'action' => $action,
             'timestamp' => time(),
             'source_info' => [
                 'article_name' => $sourceArticle ? $sourceArticle->getName() : rex_i18n::msg('bloecks_error_unknown_article'),
-                'module_name' => $moduleName,
+                'module_name' => count($slices) > 1 ? $moduleName . ' (+' . (count($slices) - 1) . ')' : $moduleName,
                 'article_id' => $row['article_id'],
                 'clang_id' => $row['clang_id'],
             ],
@@ -218,164 +233,106 @@ class Api extends rex_api_function
         ]);
     }
 
+    /**
+     * Einfügen – ein Weg für ein und mehrere Elemente der Zwischenablage.
+     *
+     * selected_items: JSON-Liste der Indizes (leer = alle); ohne Mehrfach-Zwischenablage nur das zuletzt kopierte.
+     * paste_position: before/after (Standard aus den Einstellungen). Eingefügt wird in der Reihenfolge des Kopierens;
+     * ausgeschnittene Elemente verlassen danach die Zwischenablage.
+     */
     private function handlePaste()
     {
-        // Clean up clipboard first
         Backend::cleanupClipboard();
-
-        $clipboard = rex_session('bloecks_clipboard', 'array', null);
-        if (!$clipboard || !isset($clipboard['data']) || !isset($clipboard['source_slice_id'])) {
-            echo json_encode(['success' => false, 'message' => rex_i18n::msg('bloecks_error_clipboard_empty')]);
-            return;
-        }
-
-        // Additional validation for source slice ID
-        $sourceSliceId = (int) $clipboard['source_slice_id'];
-        if ($sourceSliceId <= 0) {
-            echo json_encode(['success' => false, 'message' => rex_i18n::msg('bloecks_error_invalid_slice_id') . ' (Source ID: ' . $sourceSliceId . ')']);
-            return;
-        }
-
-        // Verify that the source slice still exists
-        $sql = rex_sql::factory();
-        $sql->setQuery('SELECT id FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$sourceSliceId]);
-        if (0 === $sql->getRows()) {
-            // Source slice no longer exists, clear clipboard
-            rex_unset_session('bloecks_clipboard');
-            echo json_encode(['success' => false, 'message' => 'Der kopierte Slice existiert nicht mehr (ID: ' . $sourceSliceId . ')']);
-            return;
-        }
 
         $targetSlice = rex_request('bloecks_target', 'int');
         $articleId = rex_request('article_id', 'int');
         $clang = rex_request('clang', 'int');
         $ctype = rex_request('ctype', 'int', 1);
-        $pastePosition = rex_request('paste_position', 'string', null);
-
+        $pastePosition = rex_request('paste_position', 'string', '');
+        if (!in_array($pastePosition, ['before', 'after'], true)) {
+            $pastePosition = (string) rex_addon::get('bloecks')->getConfig('paste_position', 'after');
+        }
         if (!$articleId || !$clang) {
             echo json_encode(['success' => false, 'message' => rex_i18n::msg('bloecks_error_missing_parameters')]);
             return;
         }
 
-        $data = $clipboard['data'];
-        $user = rex::getUser();
-
-        // Check if user has content edit permissions for target article
-        if (!Backend::hasContentEditPermission($articleId, $clang, $data['module_id'])) {
-            echo json_encode(['success' => false, 'message' => rex_i18n::msg('bloecks_error_no_content_permission')]);
+        $multiClipboard = rex_session('bloecks_multi_clipboard', 'array', []);
+        if (!$multiClipboard) {
+            echo json_encode(['success' => false, 'message' => rex_i18n::msg('bloecks_error_clipboard_empty')]);
             return;
         }
 
-        // Determine priority for insertion
-        $priority = 1;
-        $sql = rex_sql::factory();
-
-        // Get revision from Version plugin if available
-        $revision = 0; // Default revision (LIVE)
-        if (class_exists('rex_article_revision')) {
-            $revision = rex_article_revision::getSessionArticleRevision($articleId);
+        $indices = json_decode(rex_request('selected_items', 'string', ''), true);
+        if (!is_array($indices) || !$indices) {
+            $indices = array_keys($multiClipboard);
         }
-
-        // Get paste position from parameter or config
-        if (null === $pastePosition) {
-            $addon = rex_addon::get('bloecks');
-            $pastePosition = $addon->getConfig('paste_position', 'after');
+        $indices = array_values(array_filter(array_map('intval', $indices), static fn (int $i): bool => isset($multiClipboard[$i])));
+        if (!Backend::isMultiClipboardAvailable()) {
+            $indices = [array_key_last($multiClipboard)];
         }
+        // in der Reihenfolge des Kopierens einfügen
+        usort($indices, static fn (int $a, int $b): int => ($multiClipboard[$a]['timestamp'] ?? 0) <=> ($multiClipboard[$b]['timestamp'] ?? 0));
 
-        if ($targetSlice) {
-            $sql->setQuery('SELECT priority FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$targetSlice]);
-            if ($sql->getRows()) {
-                $currentPriority = (int) $sql->getValue('priority');
-
-                if ('before' === $pastePosition) {
-                    $priority = $currentPriority; // Insert at current priority
-                    // Shift target slice and all following slices down
-                    $shift = rex_sql::factory();
-                    $shift->setQuery(
-                        'UPDATE ' . rex::getTablePrefix() . 'article_slice
-                         SET priority = priority + 1
-                         WHERE article_id=? AND clang_id=? AND revision=? AND priority>=?',
-                        [$articleId, $clang, $revision, $priority],
-                    );
-                } else {
-                    $priority = $currentPriority + 1; // Insert AFTER target slice
-                    // Shift existing slices down (only in current revision)
-                    $shift = rex_sql::factory();
-                    $shift->setQuery(
-                        'UPDATE ' . rex::getTablePrefix() . 'article_slice
-                         SET priority = priority + 1
-                         WHERE article_id=? AND clang_id=? AND revision=? AND priority>=?',
-                        [$articleId, $clang, $revision, $priority],
-                    );
+        $newSliceIds = [];
+        $inserted = [];
+        try {
+            foreach ($indices as $index) {
+                $item = $multiClipboard[$index];
+                $result = Clipboard::insert($item, (int) $targetSlice, (int) $articleId, (int) $clang, (int) $ctype, $pastePosition);
+                if (!$result['success']) {
+                    if (!$inserted) {
+                        echo json_encode($result);
+                        return;
+                    }
+                    continue;
+                }
+                $inserted[] = $index;
+                array_push($newSliceIds, ...$result['new_slice_ids']);
+                // „danach“: das nächste Element hinter das gerade eingefügte; „davor“ ergibt die Reihenfolge von selbst
+                if ('after' === $pastePosition) {
+                    $targetSlice = end($result['new_slice_ids']);
                 }
             }
+        } catch (rex_sql_exception $e) {
+            echo json_encode(['success' => false, 'message' => rex_i18n::msg('bloecks_error_insert_failed', $e->getMessage())]);
+            return;
+        }
+
+        // Meldung vor dem Aufräumen (braucht die Daten des Elements)
+        if (1 === count($inserted)) {
+            $item = $multiClipboard[$inserted[0]];
+            $message = rex_i18n::msg(
+                'bloecks_slice_inserted',
+                $item['source_info']['module_name'] ?? rex_i18n::msg('bloecks_error_unknown_module'),
+                rex_i18n::msg('cut' === $item['action'] ? 'bloecks_action_cut' : 'bloecks_action_copy'),
+            );
         } else {
-            $priority = (int) ($sql->getArray(
-                'SELECT MAX(priority) p FROM ' . rex::getTablePrefix() . 'article_slice
-                 WHERE article_id=? AND clang_id=? AND revision=?',
-                [$articleId, $clang, $revision],
-            )[0]['p'] ?? 0) + 1;
+            $message = rex_i18n::msg('bloecks_slices_inserted', count($inserted), count($indices));
         }
 
-        // Insert new slice
-        $ins = rex_sql::factory();
-        $ins->setTable(rex::getTablePrefix() . 'article_slice');
-        $ins->setValue('article_id', $articleId);
-        $ins->setValue('clang_id', $clang);
-        $ins->setValue('ctype_id', $ctype);
-        $ins->setValue('priority', $priority);
-        $ins->setValue('revision', $revision);
-
-        foreach ($data as $k => $v) {
-            $ins->setValue($k, $v);
-        }
-
-        $ins->addGlobalCreateFields();
-        $ins->addGlobalUpdateFields();
-
-        try {
-            $ins->insert();
-            $newSliceId = $ins->getLastId();
-
-            // If cut, delete original slice
-            if ('cut' === $clipboard['action']) {
-                $srcId = (int) $clipboard['source_slice_id'];
-                if ($srcId && $srcId > 0) {
-                    // Check if slice still exists before trying to delete it
-                    $checkSql = rex_sql::factory();
-                    $checkSql->setQuery('SELECT id, article_id, clang_id FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$srcId]);
-                    if ($checkSql->getRows() > 0) {
-                        $sourceArticleId = $checkSql->getValue('article_id');
-                        $sourceClangId = $checkSql->getValue('clang_id');
-
-                        rex_content_service::deleteSlice($srcId);
-
-                        // Clear cache of source article so it disappears from frontend
-                        rex_article_cache::delete($sourceArticleId, $sourceClangId);
-                    }
-                }
+        // Ausgeschnittenes verlässt die Zwischenablage
+        $clipboard = rex_session('bloecks_clipboard', 'array', null);
+        foreach ($inserted as $index) {
+            if ('cut' !== $multiClipboard[$index]['action']) {
+                continue;
+            }
+            if ($clipboard && (int) $clipboard['source_slice_id'] === (int) $multiClipboard[$index]['source_slice_id']) {
                 rex_unset_session('bloecks_clipboard');
             }
-
-            rex_article_cache::delete($articleId, $clang);
-
-            // Create detailed success message
-            $sourceInfo = $clipboard['source_info'] ?? null;
-            $moduleName = $sourceInfo ? $sourceInfo['module_name'] : rex_i18n::msg('bloecks_unknown_module');
-            $actionText = 'cut' === $clipboard['action'] ? rex_i18n::msg('bloecks_action_cut') : rex_i18n::msg('bloecks_action_copy');
-
-            $message = rex_i18n::msg('bloecks_slice_inserted', $moduleName, $actionText);
-
-            echo json_encode([
-                'success' => true,
-                'message' => $message,
-                'reload_needed' => true,
-                'new_slice_id' => $newSliceId,
-                'scroll_to_slice' => true,
-            ]);
-        } catch (rex_sql_exception $e) {
-            echo json_encode(['success' => false, 'message' => sprintf(rex_i18n::msg('bloecks_error_insert_failed'), $e->getMessage())]);
+            unset($multiClipboard[$index]);
         }
+        rex_set_session('bloecks_multi_clipboard', array_values($multiClipboard));
+        rex_article_cache::delete($articleId, $clang);
+
+        echo json_encode([
+            'success' => true,
+            'message' => $message,
+            'reload_needed' => true,
+            'new_slice_id' => $newSliceIds[0] ?? null,
+            'new_slice_ids' => $newSliceIds,
+            'inserted_count' => count($inserted),
+        ]);
     }
 
     private function handleClearClipboard()
@@ -391,200 +348,6 @@ class Api extends rex_api_function
         ]);
     }
 
-    private function handleMultiPaste()
-    {
-        // Check if multi-clipboard is available (setting enabled AND user has permission)
-        if (!Backend::isMultiClipboardAvailable()) {
-            echo json_encode(['success' => false, 'message' => 'Multi-Clipboard nicht verfügbar']);
-            return;
-        }
-
-        $selectedItems = rex_request('selected_items', 'string', '');
-        $targetSlice = rex_request('bloecks_target', 'int');
-        $articleId = rex_request('article_id', 'int');
-        $clang = rex_request('clang', 'int');
-        $ctype = rex_request('ctype', 'int', 1);
-        $pastePosition = rex_request('paste_position', 'string', 'after');
-
-        if (!$articleId || !$clang) {
-            echo json_encode(['success' => false, 'message' => rex_i18n::msg('bloecks_error_missing_parameters')]);
-            return;
-        }
-
-        $multiClipboard = rex_session('bloecks_multi_clipboard', 'array', []);
-        if (empty($multiClipboard)) {
-            echo json_encode(['success' => false, 'message' => rex_i18n::msg('bloecks_error_clipboard_empty')]);
-            return;
-        }
-
-        // Parse selected items (JSON array of indices)
-        $selectedIndices = json_decode($selectedItems, true);
-        if (!is_array($selectedIndices)) {
-            $selectedIndices = array_keys($multiClipboard); // Paste all if no selection
-        }
-
-        $insertedCount = 0;
-        $newSliceIds = [];
-
-        try {
-            // Sort selected indices by their timestamp to maintain paste order
-            $itemsToInsert = [];
-            foreach ($selectedIndices as $index) {
-                if (!isset($multiClipboard[$index])) {
-                    continue;
-                }
-                $itemsToInsert[] = ['index' => $index, 'item' => $multiClipboard[$index]];
-            }
-
-            // Sort by timestamp (oldest first) so they are pasted in chronological order
-            usort($itemsToInsert, static function ($a, $b) {
-                return ($a['item']['timestamp'] ?? 0) - ($b['item']['timestamp'] ?? 0);
-            });
-
-            foreach ($itemsToInsert as $itemInfo) {
-                $index = $itemInfo['index'];
-                $clipboard = $itemInfo['item'];
-
-                // Use same paste logic as single paste
-                $result = $this->pasteSingleItem($clipboard, $targetSlice, $articleId, $clang, $ctype, $pastePosition);
-
-                if ($result['success']) {
-                    ++$insertedCount;
-                    $newSliceIds[] = $result['new_slice_id'];
-
-                    // Update targetSlice for next insertion to maintain order
-                    if ('after' === $pastePosition) {
-                        $targetSlice = $result['new_slice_id'];
-                    }
-
-                    // If cut, remove from multi-clipboard
-                    if ('cut' === $clipboard['action']) {
-                        unset($multiClipboard[$index]);
-                    }
-                }
-            }
-
-            // Update multi-clipboard after cuts
-            rex_set_session('bloecks_multi_clipboard', array_values($multiClipboard));
-            rex_article_cache::delete($articleId, $clang);
-
-            echo json_encode([
-                'success' => true,
-                'message' => sprintf('%d von %d Elementen eingefügt', $insertedCount, count($selectedIndices)),
-                'reload_needed' => true,
-                'inserted_count' => $insertedCount,
-                'new_slice_ids' => $newSliceIds,
-            ]);
-        } catch (rex_sql_exception $e) {
-            echo json_encode(['success' => false, 'message' => sprintf(rex_i18n::msg('bloecks_error_insert_failed'), $e->getMessage())]);
-        }
-    }
-
-    private function pasteSingleItem($clipboard, $targetSlice, $articleId, $clang, $ctype, $pastePosition = null)
-    {
-        $data = $clipboard['data'];
-        $user = rex::getUser();
-
-        // Check permissions
-        if (!Backend::hasContentEditPermission($articleId, $clang, $data['module_id'])) {
-            return ['success' => false, 'message' => rex_i18n::msg('bloecks_error_no_content_permission')];
-        }
-
-        // Determine priority for insertion
-        $priority = 1;
-        $sql = rex_sql::factory();
-
-        // Get revision from Version plugin if available
-        $revision = 0; // Default revision (LIVE)
-        if (class_exists('rex_article_revision')) {
-            $revision = rex_article_revision::getSessionArticleRevision($articleId);
-        }
-
-        // Get paste position from parameter or config
-        if (null === $pastePosition) {
-            $addon = rex_addon::get('bloecks');
-            $pastePosition = $addon->getConfig('paste_position', 'after');
-        }
-
-        if ($targetSlice) {
-            $sql->setQuery('SELECT priority FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$targetSlice]);
-            if ($sql->getRows()) {
-                $currentPriority = (int) $sql->getValue('priority');
-
-                if ('before' === $pastePosition) {
-                    $priority = $currentPriority; // Insert at current priority
-                    // Shift target slice and all following slices down
-                    $shift = rex_sql::factory();
-                    $shift->setQuery(
-                        'UPDATE ' . rex::getTablePrefix() . 'article_slice
-                         SET priority = priority + 1
-                         WHERE article_id=? AND clang_id=? AND revision=? AND priority>=?',
-                        [$articleId, $clang, $revision, $priority],
-                    );
-                } else {
-                    $priority = $currentPriority + 1; // Insert AFTER target slice
-                    // Shift existing slices down (only in current revision)
-                    $shift = rex_sql::factory();
-                    $shift->setQuery(
-                        'UPDATE ' . rex::getTablePrefix() . 'article_slice
-                         SET priority = priority + 1
-                         WHERE article_id=? AND clang_id=? AND revision=? AND priority>=?',
-                        [$articleId, $clang, $revision, $priority],
-                    );
-                }
-            }
-        } else {
-            $priority = (int) ($sql->getArray(
-                'SELECT MAX(priority) p FROM ' . rex::getTablePrefix() . 'article_slice
-                 WHERE article_id=? AND clang_id=? AND revision=?',
-                [$articleId, $clang, $revision],
-            )[0]['p'] ?? 0) + 1;
-        }
-
-        // Insert new slice
-        $ins = rex_sql::factory();
-        $ins->setTable(rex::getTablePrefix() . 'article_slice');
-        $ins->setValue('article_id', $articleId);
-        $ins->setValue('clang_id', $clang);
-        $ins->setValue('ctype_id', $ctype);
-        $ins->setValue('priority', $priority);
-        $ins->setValue('revision', $revision);
-
-        foreach ($data as $k => $v) {
-            $ins->setValue($k, $v);
-        }
-
-        $ins->addGlobalCreateFields();
-        $ins->addGlobalUpdateFields();
-
-        $ins->insert();
-        $newSliceId = $ins->getLastId();
-
-        // If cut, delete original slice
-        if ('cut' === $clipboard['action']) {
-            $srcId = (int) $clipboard['source_slice_id'];
-            if ($srcId && $srcId > 0) {
-                // Check if slice still exists before trying to delete it
-                $checkSql = rex_sql::factory();
-                $checkSql->setQuery('SELECT id, article_id, clang_id FROM ' . rex::getTablePrefix() . 'article_slice WHERE id=?', [$srcId]);
-                if ($checkSql->getRows() > 0) {
-                    $sourceArticleId = $checkSql->getValue('article_id');
-                    $sourceClangId = $checkSql->getValue('clang_id');
-
-                    rex_content_service::deleteSlice($srcId);
-
-                    // Clear cache of source article so it disappears from frontend
-                    // Only clear if source and target are different to avoid redundant cache clear
-                    if ($sourceArticleId !== $articleId || $sourceClangId !== $clang) {
-                        rex_article_cache::delete($sourceArticleId, $sourceClangId);
-                    }
-                }
-            }
-        }
-
-        return ['success' => true, 'new_slice_id' => $newSliceId];
-    }
-
     private function handleGetClipboardStatus()
     {
         // Clean up clipboard before checking status
@@ -593,13 +356,13 @@ class Api extends rex_api_function
         $clipboard = rex_session('bloecks_clipboard', 'array', null);
         $multiClipboard = rex_session('bloecks_multi_clipboard', 'array', []);
 
-        // Multi-clipboard is available if setting is enabled AND user has permission
-        $isMultiClipboardAvailable = Backend::isMultiClipboardAvailable();
+        // Session wird nicht mehr gebraucht: Sperre freigeben, damit z. B. ein Klick auf „Einfügen“ nicht wartet
+        session_write_close();
 
         echo json_encode([
             'success' => true,
             'has_clipboard' => !empty($clipboard),
-            'multi_clipboard_enabled' => $isMultiClipboardAvailable,
+            'multi_clipboard_enabled' => Backend::isMultiClipboardAvailable(),
             'multi_clipboard_count' => count($multiClipboard),
             'multi_clipboard_items' => $multiClipboard,
         ]);

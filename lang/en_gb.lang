@@ -1,12 +1,8 @@
 bloecks_navigation = blÖcks
-bloecks_overview = Overview
 bloecks_settings = Settings
 bloecks_docs = Docs
 
 # Permissions
-perm_general_bloecks[] = bloecks[]
-perm_general_bloecks[copy] = Copy/Cut slices
-perm_general_bloecks[order] = Change slice order  
 perm_general_bloecks[multi] = Use Multi-Clipboard
 
 bloecks_enable_copy_paste = Enable Copy & Paste
@@ -19,13 +15,6 @@ bloecks_templates_exclude = Exclude template IDs
 bloecks_modules_exclude = Exclude module IDs
 bloecks_csv_notice = Comma separated list of IDs
 bloecks_no_permission = No permission
-bloecks_feat_copy = Copy, cut and paste slices
-bloecks_feat_order = Reorder slices via drag & drop
-bloecks_intro = Lightweight tool for copy/paste, cut and drag & drop of slices.
-bloecks_enabled = Enabled
-bloecks_disabled = Disabled
-bloecks_drag_move = Move slice
-bloecks_drag_handle = Move
 
 # Permissions
 perm_general_bloecks[] = Full access to all blÖcks features
@@ -40,13 +29,11 @@ bloecks_paste_slice_before = Paste slice (above)
 bloecks_paste_from_clipboard = Paste slice from clipboard
 bloecks_paste_module = Paste: {0}
 bloecks_action_copied = Copied
-bloecks_action_cut = Cut
 bloecks_action_paste = Paste
 
 # Success messages
 bloecks_slice_copied = Slice copied
 bloecks_slice_cut = Slice cut
-bloecks_slice_inserted = Slice inserted
 
 # Error messages
 bloecks_error_no_permission = No permission for BLOECKS operations
@@ -57,8 +44,8 @@ bloecks_error_no_content_permission = No permission to edit this content
 bloecks_error_clipboard_empty = Clipboard is empty
 bloecks_error_missing_parameters = Missing parameters
 bloecks_error_insert_failed = Error inserting: {0}
-bloecks_unknown_module = Unknown module
 bloecks_error_unknown_article = Unknown article
+bloecks_error_unknown_module = Unknown module
 
 # Action texts
 bloecks_action_cut = cut
@@ -73,8 +60,37 @@ bloecks_api_error_unknown_function = Unknown function
 bloecks_enable_multi_clipboard = Enable Multi-Clipboard
 bloecks_multi_clipboard_notice = Allows copying multiple slices and selective pasting
 bloecks_clipboard_items = Clipboard ({0} items)
-bloecks_paste_all = Paste all
-bloecks_paste_selected = Paste selected
 bloecks_clear_clipboard = Clipboard cleared
 bloecks_select_all = Select all
 bloecks_select_none = Deselect all
+
+# Paste button hints and messages
+bloecks_paste_tooltip_multi = Clipboard ({0} items) – {1}
+bloecks_paste_tooltip_single = {0}: "{1}" from "{2}" (ID: {3}) – {4}
+bloecks_paste_tooltip_insert = Inserts: "{0}"
+bloecks_paste_tooltip_insert_from = Inserts: "{0}" from "{1}" (ID: {2})
+bloecks_slices_inserted = {0} of {1} items inserted
+bloecks_multi_clipboard_hint = <strong>Note:</strong> Users also need the permission "bloecks[multi]" (administrators always have it).
+
+# JavaScript
+bloecks_js_order_saved = Order saved
+bloecks_js_order_error = The order could not be saved
+bloecks_js_processing = Processing …
+bloecks_js_unknown_error = Unknown error
+bloecks_js_network_error = Network error – please try again
+bloecks_js_clipboard_one = Clipboard (1 item)
+bloecks_js_clear = Clear
+bloecks_js_clear_error = The clipboard could not be cleared
+bloecks_js_copied_from = copied from: {0} (ID: {1})
+bloecks_js_cut_from = cut from: {0} (ID: {1})
+bloecks_js_none_selected = No items selected
+bloecks_js_pasting = Inserting {0} items …
+bloecks_js_paste_error = Error while inserting
+
+# Compact Mode Feature
+bloecks_enable_compact_mode = Enable compact mode
+bloecks_compact_mode_notice = The add block menu is hidden and only appears when hovering over slices
+
+# Paste overlay
+bloecks_paste_above = Paste above
+bloecks_paste_below = Paste below
