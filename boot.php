@@ -16,9 +16,12 @@ rex_perm::register('bloecks[multi]');
 
 if (rex::isBackend() && 'console' != rex::getEnvironment()) {
     rex_extension::register('PACKAGES_INCLUDED', static function () {
-        // Zwischenablage bei neuer Sitzung leeren, ungültige Einträge entfernen
-        Backend::clearClipboardOnSessionStart();
-        Backend::cleanupClipboard();
+        // Zwischenablage bei neuer Sitzung leeren, ungültige Einträge entfernen.
+        // Ohne laufende Session (z. B. Backend-Boot von der Kommandozeile durch rexstan) gibt es keine Zwischenablage.
+        if (PHP_SESSION_ACTIVE === session_status()) {
+            Backend::clearClipboardOnSessionStart();
+            Backend::cleanupClipboard();
+        }
 
         Backend::init();
     });
