@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.4.0-beta4
+- Backend-Boot ohne Session (z. B. rexstan oder eigene Skripte auf der Kommandozeile) bricht nicht mehr mit „Session not started“ ab: Die Zwischenablage wird nur bei laufender Session geprüft.
+
 ## 5.4.0-beta3
 - README neu: erklärt Funktionen, Einstellungen, Rechte und Entwickler-Schnittstellen, mit Screenshots, Titel- und Social-Bild in `assets/screenshots/`
 - Änderungen stehen jetzt in `CHANGELOG.md`, im Backend als Unterseite „Changelog“
